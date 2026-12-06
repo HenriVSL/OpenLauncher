@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget sheet -->
+    <string name="widgets_sheet_title">Widgets</string>
+    <string name="widgets_search_hint">Search</string>
+    <string name="widgets_no_results">No widgets found</string>
+    <string name="widgets_size_format">%1$d × %2$d</string>
+    <string name="widgets_count_separator">, </string>
+    <plurals name="widgets_count_widgets">
+        <item quantity="one">%d widget</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
+    <plurals name="widgets_count_shortcuts">
+        <item quantity="one">%d shortcut</item>
+        <item quantity="other">%d shortcuts</item>
+    </plurals>
+    <string name="widgets_hold_to_place">Touch and hold to place on the home screen</string>
+    <string name="widgets_expand">Expand</string>
+
+    <!-- Built-in items -->
+    <string name="widgets_builtin_search_bar">Search bar</string>
+    <string name="widgets_builtin_launcher_action">Launcher action</string>
+    <string name="widgets_builtin_activity">Activity</string>
+    <string name="widgets_builtin_apps_or_folder">Apps or folder</string>
+
+    <!-- Hosted views -->
+    <string name="widgets_unavailable">Widget unavailable</string>
+    <string name="widgets_unavailable_tap">Widget unavailable\nTap to set up again</string>
+    <string name="widgets_app_missing">The app for this widget is not installed</string>
+    <string name="widgets_configure_failed">Can\'t open the widget\'s setup</string>
+    <string name="widgets_bind_failed">Can\'t add this widget</string>
+    <string name="widgets_shortcut_failed">Can\'t create this shortcut</string>
+
+    <!-- Pickers -->
+    <string name="widgets_pick_app">Choose an app</string>
+    <string name="widgets_pick_activity">Choose an activity</string>
+    <string name="widgets_pick_app_or_folder">Choose an app or folder</string>
+    <string name="widgets_no_activities">This app has no activities that can be started</string>
+    <string name="widgets_folder_unnamed">Folder</string>
+    <string name="widgets_folder_subtitle">Folder</string>
+
+    <!-- Pin-item activity -->
+    <string name="widgets_pin_title">Add to home screen</string>
+    <string name="widgets_pin_add_auto">Add automatically</string>
+    <string name="widgets_pin_add_home">Add to home screen</string>
+    <string name="widgets_pin_cancel">Cancel</string>
+    <string name="widgets_pin_locked">The home screen layout is locked</string>
+    <string name="widgets_pin_added">Added to home screen</string>
+
+    <!-- Custom color sheet -->
+    <string name="widgets_color_title">Custom color</string>
+    <string name="widgets_color_managed">Managed by launcher</string>
+    <string name="widgets_color_managed_summary">The widget follows the launcher\'s colour theme</string>
+    <string name="widgets_color_overrides_soon">Colour overrides are not available yet</string>
+
+    <!-- Shortcut-create activity (launcher actions for other launchers/apps) -->
+    <string name="widgets_action_shortcut_label">Launcher action</string>
+</resources>
