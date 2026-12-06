@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- View tag: the view to use as drag visual / popup anchor for a drawer row. -->
+    <item name="drawer_tag_visual" type="id" />
+</resources>
