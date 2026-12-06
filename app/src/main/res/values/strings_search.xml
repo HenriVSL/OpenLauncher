@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Search</string>
+    <string name="search_hint_window">Search apps, contacts and web</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_close">Close search</string>
+    <string name="search_app_info">App info</string>
+    <string name="search_section_folders">Folders</string>
+    <string name="search_section_contacts">Contacts</string>
+    <string name="search_section_shortcuts">Shortcuts</string>
+    <string name="search_section_recent">Recent searches</string>
+    <string name="search_section_frequent">Frequently used</string>
+    <string name="search_with">Search with</string>
+    <string name="search_section_suggestions">Web suggestions</string>
+    <string name="search_call">Call</string>
+    <string name="search_message">Message</string>
+    <string name="search_fill_in">Fill in</string>
+    <string name="search_contacts_permission">Allow contact access to search your contacts</string>
+    <string name="search_contacts_allow">Allow</string>
+    <string name="search_copied">Copied to clipboard</string>
+    <string name="search_tap_to_copy">Tap to copy</string>
+    <string name="search_track_package">Track %1$s package</string>
+    <string name="search_recent_label">%1$s: %2$s</string>
+    <string name="search_voice">Voice search</string>
+    <string name="search_cant_open">Can\'t open</string>
+    <string name="search_work">Work</string>
+</resources>
