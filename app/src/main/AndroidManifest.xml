@@ -82,6 +82,53 @@
         <!-- Feature agents: add your components below this line, one block per area, with a
              comment naming the area (merge-friendly). -->
 
+        <!-- ===== Widgets area (widgets package) ===== -->
+        <!-- Pin-item activity: "Add to home screen" requests for shortcuts and widgets. -->
+        <activity
+            android:name=".widgets.PinItemActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/widgets_pin_title"
+            android:theme="@style/Widgets.Theme.PinDialog">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+        </activity>
+        <!-- Trampoline for openlauncher://action/<value> internal action shortcuts (explicit intents only). -->
+        <activity
+            android:name=".widgets.ActionShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- Shortcut-create activity: "Launcher action" shortcuts for other launchers and apps. -->
+        <activity
+            android:name=".widgets.LauncherActionShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/widgets_action_shortcut_label"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- Widget id remapping after a device restore. -->
+        <receiver
+            android:name=".widgets.WidgetRestoreReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_APPWIDGET">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_HOST_RESTORED" />
+            </intent-filter>
+        </receiver>
+        <!-- ===== end Widgets area ===== -->
+
     </application>
 
 </manifest>

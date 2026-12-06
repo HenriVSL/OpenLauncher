@@ -1,17 +1,225 @@
 package org.openlauncher.widgets
 
+import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.openlauncher.Launcher
+import org.openlauncher.R
 import org.openlauncher.WidgetController
+import org.openlauncher.app
+import org.openlauncher.data.Prefs
+import org.openlauncher.data.get
+import org.openlauncher.model.AppKey
+import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.ui.SearchBarView
+import java.lang.ref.WeakReference
 
-/** PLACEHOLDER — the widgets agent replaces this. */
+/**
+ * AppWidgetHost owner, widget sheet and hosted widget views.
+ *
+ * Beyond [WidgetController], integrators use (cast `launcher.widgets as WidgetControllerImpl`):
+ *  - [createBuiltInItem] after a [org.openlauncher.DragPayload.BuiltIn] drop
+ *  - [runInternalAction] for INTENT_SHORTCUT items whose intentUri parses with [InternalActionUri]
+ *  - [showCustomColorSheet] / [setWidgetPadding] from the widget popup
+ *  - [remapWidgetIds] after restoring a backup onto a new device
+ */
 class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
-    override fun showSheet() {}
-    override fun hideSheet() {}
-    override val isSheetShowing = false
-    override fun createWidgetView(item: LayoutItem): View = View(launcher)
-    override fun bindDroppedWidget(info: AppWidgetProviderInfo, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) = onResult(null)
-    override fun deleteWidget(item: LayoutItem) {}
+
+    private val app = launcher.app
+    val host = LauncherWidgetHost(launcher)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val starter = LauncherResultStarter(launcher)
+    private val bindFlow = WidgetBindFlow(host, starter)
+    private val shortcuts = ShortcutItemFactory(launcher, starter)
+    private val awm get() = AppWidgetManager.getInstance(launcher)
+    private val dp = launcher.resources.displayMetrics.density
+
+    private var sheet: WidgetSheet? = null
+
+    init {
+        current = WeakReference(launcher)
+        launcher.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                // Can throw (e.g. TransactionTooLarge with many widgets); widgets then just stay stale.
+                runCatching { host.startListening() }
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                runCatching { host.stopListening() }
+            }
+
+            override fun onDestroy(owner: LifecycleOwner) {
+                sheet?.let { launcher.overlayLayer.removeView(it.root) }
+                sheet = null
+                scope.cancel()
+                if (current?.get() === launcher) current = null
+            }
+        })
+    }
+
+    // ---- sheet ----
+
+    override fun showSheet() {
+        if (sheet != null) return
+        val s = WidgetSheet(launcher, scope)
+        s.onHidden = { launcher.overlayLayer.removeView(s.root) }
+        s.onDragStarted = { hideSheet(animate = false) }
+        launcher.overlayLayer.addView(s.root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        sheet = s
+        s.show()
+    }
+
+    override fun hideSheet() = hideSheet(animate = true)
+
+    fun hideSheet(animate: Boolean) {
+        val s = sheet ?: return
+        sheet = null
+        s.hide(animate)
+    }
+
+    override val isSheetShowing: Boolean get() = sheet != null
+
+    // ---- hosted views ----
+
+    override fun createWidgetView(item: LayoutItem): View = when (item.type) {
+        ItemType.SEARCH_WIDGET -> SearchBarView(launcher).apply {
+            cornerRadiusDp = app.prefs[Prefs.SEARCHBAR_RADIUS]
+            setOnClickListener { launcher.search.open() }
+            isLongClickable = true
+        }
+        ItemType.WIDGET -> createHostView(item) ?: placeholder(item)
+        else -> placeholder(item)
+    }
+
+    private fun createHostView(item: LayoutItem): View? {
+        if (item.appWidgetId < 0) return null
+        val info = runCatching { awm.getAppWidgetInfo(item.appWidgetId) }.getOrNull() ?: return null
+        val view = runCatching { host.createView(launcher, item.appWidgetId, info) }.getOrNull() ?: return null
+        (view as? LauncherWidgetHostView)?.let {
+            it.cornerRadiusPx = app.prefs[Prefs.HOME_WIDGET_RADIUS] * dp
+            it.ignoreDefaultPadding = !WidgetExtras.paddingEnabled(item.extras)
+        }
+        return view
+    }
+
+    /** Shown when the provider is gone or the id is unbound; tapping re-runs the bind/configure flow. */
+    private fun placeholder(item: LayoutItem): View {
+        val frame = FrameLayout(launcher).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = app.prefs[Prefs.HOME_WIDGET_RADIUS] * dp
+                setColor(0x66000000)
+            }
+            isClickable = true
+            isLongClickable = true
+            setOnClickListener { resetup(item) }
+            contentDescription = launcher.getString(R.string.widgets_unavailable)
+        }
+        val text = TextView(launcher).apply {
+            setText(R.string.widgets_unavailable_tap)
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            val p = (8 * dp).toInt()
+            setPadding(p, p, p, p)
+        }
+        frame.addView(text, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
+        return frame
+    }
+
+    private fun resetup(item: LayoutItem) {
+        if (item.type != ItemType.WIDGET) return
+        val key = item.appKey
+        val user = key?.let { app.apps.userFor(it.userSerial) }
+        val info = user?.let { u ->
+            runCatching { awm.getInstalledProvidersForProfile(u) }.getOrNull()?.firstOrNull { it.provider == key.component }
+        }
+        if (info == null) {
+            Toast.makeText(launcher, R.string.widgets_app_missing, Toast.LENGTH_SHORT).show()
+            return
+        }
+        bindFlow.bindAndConfigure(info, GridMetrics.sizeOptions(launcher, item.spanX, item.spanY)) { newId ->
+            if (newId == null) return@bindAndConfigure
+            val stored = app.layout.get(item.id) ?: run { host.deleteAppWidgetId(newId); return@bindAndConfigure }
+            if (stored.appWidgetId >= 0 && stored.appWidgetId != newId) host.deleteAppWidgetId(stored.appWidgetId)
+            app.layout.update(stored.copy(appWidgetId = newId))
+        }
+    }
+
+    // ---- placing ----
+
+    override fun bindDroppedWidget(info: AppWidgetProviderInfo, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) {
+        val options = GridMetrics.sizeOptions(launcher, placement.spanX, placement.spanY)
+        bindFlow.bindAndConfigure(info, options) { id ->
+            if (id == null) {
+                onResult(null)
+                return@bindAndConfigure
+            }
+            val serial = app.apps.serialFor(info.profile)
+            val item = ShortcutItems.at(placement, ItemType.WIDGET).copy(
+                appWidgetId = id,
+                appKey = AppKey(info.provider, serial),
+            )
+            onResult(app.layout.add(item))
+        }
+    }
+
+    /**
+     * Creates and stores the item for a [org.openlauncher.DragPayload.BuiltIn] drop at
+     * [placement] (container/screen/cell/spans are copied). Search bar is stored immediately;
+     * shortcut kinds open a picker first. [onResult] gets the stored item, or null if cancelled.
+     */
+    fun createBuiltInItem(kind: String, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) =
+        shortcuts.create(kind, placement, onResult)
+
+    override fun deleteWidget(item: LayoutItem) {
+        if (item.type == ItemType.WIDGET && item.appWidgetId >= 0) runCatching { host.deleteAppWidgetId(item.appWidgetId) }
+    }
+
+    // ---- helpers for other packages ----
+
+    /**
+     * Runs a value parsed from an internal action URI ([InternalActionUri.parse]): "folder:<id>"
+     * opens that folder, anything else goes to `launcher.actions.run`.
+     */
+    fun runInternalAction(value: String, source: View? = null): Boolean {
+        if (value.startsWith(InternalActionUri.FOLDER_PREFIX)) {
+            val id = value.removePrefix(InternalActionUri.FOLDER_PREFIX).toLongOrNull() ?: return false
+            val folder = app.layout.get(id)?.takeIf { it.type == ItemType.FOLDER } ?: return false
+            launcher.folders.open(folder, source ?: launcher.home.viewFor(id) ?: launcher.root)
+            return true
+        }
+        return launcher.actions.run(value, source)
+    }
+
+    /** Toggles the widget's built-in padding (widget popup → Padding). */
+    fun setWidgetPadding(item: LayoutItem, enabled: Boolean) {
+        app.layout.update(item.copy(extras = WidgetExtras.withPadding(item.extras, enabled)))
+    }
+
+    /** Widget popup → Custom color. */
+    fun showCustomColorSheet(item: LayoutItem) = WidgetColorSheet.show(launcher, item)
+
+    /** Updates layout items after widget ids changed (device restore). */
+    fun remapWidgetIds(oldToNew: Map<Int, Int>) = WidgetRestore.remapWidgetIds(launcher, oldToNew)
+
+    companion object {
+        /** The live Launcher, for [ActionShortcutActivity] (internal action shortcuts started as intents). */
+        @Volatile
+        var current: WeakReference<Launcher>? = null
+            private set
+    }
 }
