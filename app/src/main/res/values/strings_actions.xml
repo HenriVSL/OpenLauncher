@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher actions (Action picker → Launcher tab) -->
+    <string name="actions_none">None</string>
+    <string name="actions_icon">Icon</string>
+    <string name="actions_app_drawer">App drawer</string>
+    <string name="actions_expand_notifications">Expand notifications</string>
+    <string name="actions_expand_quick_settings">Expand quick settings</string>
+    <string name="actions_recent_apps">Recent apps</string>
+    <string name="actions_screen_lock">Screen lock</string>
+    <string name="actions_search_window">Search window</string>
+    <string name="actions_feed">Feed</string>
+    <string name="actions_toggle_notification_bar">Toggle notification bar</string>
+    <string name="actions_toggle_dock">Toggle dock</string>
+    <string name="actions_default_page">Default page</string>
+    <string name="actions_jump_to_page">Jump to page</string>
+    <string name="actions_jump_to_page_n">Jump to page %1$d</string>
+    <string name="actions_jump_to_page_ask">Page number</string>
+    <string name="actions_desktop_previews">Desktop previews</string>
+    <string name="actions_launcher_settings">Launcher settings</string>
+    <string name="actions_missing_app">App not installed</string>
+    <string name="actions_shortcut_failed">Can\'t open shortcut</string>
+
+    <!-- Gestures -->
+    <string name="actions_gesture_home">Home button</string>
+    <string name="actions_gesture_swipe_up">Swipe up</string>
+    <string name="actions_gesture_swipe_down">Swipe down</string>
+    <string name="actions_gesture_swipe_left">Swipe left</string>
+    <string name="actions_gesture_swipe_right">Swipe right</string>
+    <string name="actions_gesture_double_tap">Double tap</string>
+    <string name="actions_gesture_double_tap_swipe_up">Double tap + swipe up</string>
+    <string name="actions_gesture_double_tap_swipe_down">Double tap + swipe down</string>
+    <string name="actions_gesture_two_finger_up">Two finger swipe up</string>
+    <string name="actions_gesture_two_finger_down">Two finger swipe down</string>
+    <string name="actions_gesture_pinch_in">Pinch in</string>
+    <string name="actions_gesture_pinch_out">Pinch out</string>
+    <string name="actions_gesture_rotate_ccw">Two finger rotation (counterclockwise)</string>
+    <string name="actions_gesture_rotate_cw">Two finger rotation (clockwise)</string>
+
+    <!-- Picker -->
+    <string name="actions_picker_title">Choose action</string>
+    <string name="actions_tab_apps">Apps</string>
+    <string name="actions_tab_launcher">Launcher</string>
+    <string name="actions_tab_shortcuts">Shortcuts</string>
+    <string name="actions_search_apps">Search apps</string>
+    <string name="actions_work_app">%1$s (work)</string>
+    <string name="actions_loading">Loading…</string>
+    <string name="actions_legacy_shortcuts">Other shortcuts</string>
+    <string name="actions_no_shortcuts">No shortcuts available</string>
+    <string name="actions_shortcuts_need_default">App shortcuts are available once OpenLauncher is your default home app.</string>
+
+    <!-- Accessibility service and device admin -->
+    <string name="actions_accessibility_label">OpenLauncher gestures</string>
+    <string name="actions_accessibility_description">Lets OpenLauncher gestures lock the screen, open recent apps, and expand notifications or quick settings. OpenLauncher does not read screen content, collect data or observe what you type.</string>
+    <string name="actions_accessibility_needed_title">Turn on OpenLauncher gestures</string>
+    <string name="actions_accessibility_needed_message">This action uses OpenLauncher\'s accessibility service. Open Accessibility settings and turn on \"OpenLauncher gestures\". The service only performs system actions; it reads no screen content.</string>
+    <string name="actions_lock_needed_title">Allow screen lock</string>
+    <string name="actions_lock_needed_message">Screen lock needs either the OpenLauncher gestures accessibility service (recommended, keeps fingerprint and face unlock) or device admin access (requires your PIN or password on next unlock).</string>
+    <string name="actions_lock_needed_message_admin">Screen lock needs device admin access. Grant it on the next screen; it is only used to lock the screen.</string>
+    <string name="actions_accessibility_button">Accessibility</string>
+    <string name="actions_device_admin_button">Device admin</string>
+    <string name="actions_open_settings">Open settings</string>
+    <string name="actions_device_admin_label">OpenLauncher screen lock</string>
+    <string name="actions_device_admin_description">Lets the Screen lock gesture turn off the screen.</string>
+    <string name="actions_device_admin_explanation">OpenLauncher only uses this permission to lock the screen when you use the Screen lock gesture.</string>
+</resources>
