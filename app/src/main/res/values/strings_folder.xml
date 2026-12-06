@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folder_edit_name_hint">Edit Name</string>
+    <string name="folder_menu">Folder options</string>
+    <string name="folder_select_apps">Select apps</string>
+    <string name="folder_sort">Sort</string>
+    <string name="folder_edit_folder">Edit folder</string>
+    <string name="folder_done">Done</string>
+    <string name="folder_cancel">Cancel</string>
+    <string name="folder_unnamed">Folder</string>
+    <string name="folder_page">Page %1$d of %2$d</string>
+    <!-- Default names from android:appCategory when both apps declare the same one. -->
+    <string name="folder_cat_game">Games</string>
+    <string name="folder_cat_audio">Music</string>
+    <string name="folder_cat_video">Video</string>
+    <string name="folder_cat_image">Photos</string>
+    <string name="folder_cat_social">Social</string>
+    <string name="folder_cat_news">News</string>
+    <string name="folder_cat_maps">Travel</string>
+    <string name="folder_cat_productivity">Productivity</string>
+    <string name="folder_cat_accessibility">Accessibility</string>
+</resources>

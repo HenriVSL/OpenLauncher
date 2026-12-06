@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Web suggestions only; everything else is offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Popup area: "Close app" / "Relaunch" (killBackgroundProcesses, normal permission). -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
     <queries>
         <intent>

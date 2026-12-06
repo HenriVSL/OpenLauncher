@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Popup actions -->
+    <string name="popup_remove">Remove</string>
+    <string name="popup_uninstall">Uninstall</string>
+    <string name="popup_widgets">Widgets</string>
+    <string name="popup_app_info">App info</string>
+    <string name="popup_hide">Hide</string>
+    <string name="popup_unhide">Unhide</string>
+    <string name="popup_edit">Edit</string>
+    <string name="popup_play_store">Play Store</string>
+    <string name="popup_close_app">Close app</string>
+    <string name="popup_relaunch">Relaunch</string>
+    <string name="popup_save_apk">Save APK</string>
+    <string name="popup_select_apps">Select apps</string>
+    <string name="popup_sort">Sort</string>
+    <string name="popup_custom_color">Custom color</string>
+    <string name="popup_padding">Padding</string>
+    <string name="popup_padding_on">Padding: on</string>
+    <string name="popup_padding_off">Padding: off</string>
+    <string name="popup_resize">Resize</string>
+    <string name="popup_drag_to_pin">Drag to add to home screen</string>
+
+    <!-- Messages -->
+    <string name="popup_item_removed">Item removed</string>
+    <string name="popup_undo">Undo</string>
+    <string name="popup_cant_open">Can\'t open</string>
+    <string name="popup_app_closed">Background processes stopped</string>
+    <string name="popup_app_close_failed">Couldn\'t close the app</string>
+    <string name="popup_apk_saved">Saved %1$s to Downloads</string>
+    <string name="popup_apk_failed">Couldn\'t save the APK</string>
+    <string name="popup_hidden">Hidden from the app drawer</string>
+
+    <!-- Widgets of one app -->
+    <string name="popup_app_widgets_title">%1$s widgets</string>
+    <string name="popup_widget_size">%1$d × %2$d</string>
+    <string name="popup_widget_hint">Long-press a widget to place it</string>
+
+    <!-- Widget colour stub -->
+    <string name="popup_color_default">Default</string>
+    <string name="popup_color_white">White</string>
+    <string name="popup_color_black">Black</string>
+    <string name="popup_color_dark">Translucent dark</string>
+    <string name="popup_color_light">Translucent light</string>
+    <string name="popup_color_transparent">Transparent</string>
+
+    <!-- Edit shortcut dialog -->
+    <string name="popup_edit_title">Edit shortcut</string>
+    <string name="popup_edit_folder_title">Edit folder</string>
+    <string name="popup_edit_icon">Icon</string>
+    <string name="popup_edit_label">App label</string>
+    <string name="popup_edit_name">Name</string>
+    <string name="popup_edit_label_hint">Empty hides the label</string>
+    <string name="popup_edit_swipe_up">Swipe up</string>
+    <string name="popup_edit_swipe_down">Swipe down</string>
+    <string name="popup_edit_swipe_to_open">Swipe to open folder</string>
+    <string name="popup_edit_swipe_to_open_summary">Tap launches the first app, swipe opens the folder</string>
+    <string name="popup_edit_groups">Drawer groups</string>
+    <string name="popup_edit_groups_placeholder">Groups are managed in Settings → App drawer</string>
+    <string name="popup_edit_new_group">New group</string>
+    <string name="popup_save">Save</string>
+    <string name="popup_cancel">Cancel</string>
+
+    <!-- Icon sources (caption under the icon preview) -->
+    <string name="popup_icon_source_adaptive">Adaptive</string>
+    <string name="popup_icon_source_legacy">Legacy</string>
+    <string name="popup_icon_source_pack">Icon pack: %1$s</string>
+    <string name="popup_icon_source_app">App: %1$s</string>
+    <string name="popup_icon_source_gallery">Gallery image</string>
+    <string name="popup_icon_source_folder">Folder preview</string>
+
+    <!-- Action labels (per-icon swipes) -->
+    <string name="popup_action_none">None</string>
+    <string name="popup_action_icon">Icon</string>
+    <string name="popup_action_app_drawer">App drawer</string>
+    <string name="popup_action_expand_notifications">Expand notifications</string>
+    <string name="popup_action_expand_quick_settings">Expand quick settings</string>
+    <string name="popup_action_recent_apps">Recent apps</string>
+    <string name="popup_action_screen_lock">Screen lock</string>
+    <string name="popup_action_search_window">Search window</string>
+    <string name="popup_action_feed">Feed</string>
+    <string name="popup_action_toggle_notification_bar">Toggle notification bar</string>
+    <string name="popup_action_toggle_dock">Toggle dock</string>
+    <string name="popup_action_default_page">Default page</string>
+    <string name="popup_action_jump_to_page">Jump to page %1$d</string>
+    <string name="popup_action_desktop_previews">Desktop previews</string>
+    <string name="popup_action_launcher_settings">Launcher settings</string>
+    <string name="popup_action_shortcut">Shortcut</string>
+    <string name="popup_action_launch">Launch %1$s</string>
+</resources>
