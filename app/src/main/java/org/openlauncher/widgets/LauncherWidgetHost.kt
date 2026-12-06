@@ -42,12 +42,33 @@ class LauncherWidgetHostView(context: Context) : AppWidgetHostView(context) {
             invalidateOutline()
         }
 
-    /** When true, the default widget padding the framework applies is dropped (Padding toggle). */
-    var ignoreDefaultPadding = false
+    /**
+     * Widget popup → Padding. On: the platform's default widget padding, or 8 dp when the platform
+     * gives none (Android 12+ leaves padding to the widget), so the toggle is always visible.
+     * Off: no padding at all. Padding set by the framework itself is overridden either way.
+     */
+    var paddingEnabled = true
         set(value) {
             field = value
-            if (value) super.setPadding(0, 0, 0, 0)
+            applyPadding()
         }
+
+    private fun applyPadding() {
+        if (!paddingEnabled) { super.setPadding(0, 0, 0, 0); return }
+        val info = appWidgetInfo
+        val r = if (info != null) runCatching { getDefaultPaddingForWidget(context, info.provider, null) }.getOrNull() else null
+        if (r != null && (r.left or r.top or r.right or r.bottom) != 0) {
+            super.setPadding(r.left, r.top, r.right, r.bottom)
+        } else {
+            val p = (8 * density).toInt()
+            super.setPadding(p, p, p, p)
+        }
+    }
+
+    override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
+        super.setAppWidget(appWidgetId, info)
+        applyPadding()
+    }
 
     private var downX = 0f
     private var downY = 0f
@@ -73,9 +94,8 @@ class LauncherWidgetHostView(context: Context) : AppWidgetHostView(context) {
         isLongClickable = true
     }
 
-    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
-        if (ignoreDefaultPadding) super.setPadding(0, 0, 0, 0) else super.setPadding(left, top, right, bottom)
-    }
+    // The framework pads hosted views itself on some versions; ours (applyPadding) wins.
+    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) = applyPadding()
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         if (longPressFired) return true

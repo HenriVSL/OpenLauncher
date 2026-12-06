@@ -2,6 +2,7 @@ package org.openlauncher.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -22,10 +23,13 @@ import org.openlauncher.WidgetController
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
+import org.openlauncher.data.set
+import org.openlauncher.search.SearchBarStyler
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
 import org.openlauncher.ui.SearchBarView
+import org.openlauncher.util.AppActions
 import java.lang.ref.WeakReference
 
 /**
@@ -97,8 +101,7 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
 
     override fun createWidgetView(item: LayoutItem): View = when (item.type) {
         ItemType.SEARCH_WIDGET -> SearchBarView(launcher).apply {
-            cornerRadiusDp = app.prefs[Prefs.SEARCHBAR_RADIUS]
-            setOnClickListener { launcher.search.open() }
+            SearchBarStyler.apply(this, launcher)
             isLongClickable = true
         }
         ItemType.WIDGET -> createHostView(item) ?: placeholder(item)
@@ -111,7 +114,7 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
         val view = runCatching { host.createView(launcher, item.appWidgetId, info) }.getOrNull() ?: return null
         (view as? LauncherWidgetHostView)?.let {
             it.cornerRadiusPx = app.prefs[Prefs.HOME_WIDGET_RADIUS] * dp
-            it.ignoreDefaultPadding = !WidgetExtras.paddingEnabled(item.extras)
+            it.paddingEnabled = WidgetExtras.paddingEnabled(item.extras)
         }
         return view
     }
@@ -182,8 +185,49 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
      * [placement] (container/screen/cell/spans are copied). Search bar is stored immediately;
      * shortcut kinds open a picker first. [onResult] gets the stored item, or null if cancelled.
      */
-    fun createBuiltInItem(kind: String, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) =
+    override fun createBuiltInItem(kind: String, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) =
         shortcuts.create(kind, placement, onResult)
+
+    override fun openIntentShortcut(item: LayoutItem, source: View?): Boolean {
+        val uri = item.intentUri ?: return false
+        InternalActionUri.parse(uri)?.let { return runInternalAction(it, source) }
+        val intent = if (uri.contains("#Intent;")) runCatching { Intent.parseUri(uri, 0) }.getOrNull() else null
+        // Items saved before the internal URI scheme stored the bare action value.
+        if (intent == null) return launcher.actions.run(uri, source)
+        AppActions.startIntent(launcher, intent, source)
+        return true
+    }
+
+    override fun replaceSearchBar(searchItem: LayoutItem?) {
+        val pm = launcher.packageManager
+        val own = launcher.packageName
+        val providers = launcher.getSystemService(android.content.pm.LauncherApps::class.java).profiles.flatMap { u ->
+            runCatching { awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList())
+        }.filter { it.provider.packageName != own }
+        val entries = providers.map { info ->
+            val label = runCatching { info.loadLabel(pm) }.getOrNull()?.trim().orEmpty().ifEmpty { info.provider.shortClassName }
+            val spans = GridMetrics.spansFor(launcher, info)
+            PickerDialog.Entry(info, label, "${spans.spanX} × ${spans.spanY}") {
+                runCatching { info.loadIcon(launcher, launcher.resources.displayMetrics.densityDpi) }.getOrNull()
+            }
+        }.sortedBy { it.label.lowercase() }
+        PickerDialog.show(launcher, launcher.getString(R.string.widgets_select_widget), entries) { info ->
+            if (info == null) return@show
+            val spans = GridMetrics.spansFor(launcher, info)
+            val layout = app.layout
+            val oldPlacement = app.prefs[Prefs.HOME_SEARCH_PLACEMENT]
+            // Free the bar's spot first so the widget can take it.
+            if (searchItem != null) layout.remove(searchItem.id)
+            else app.prefs.set(Prefs.HOME_SEARCH_PLACEMENT, org.openlauncher.data.SearchBarPlacement.NONE)
+            val placement = launcher.home.findPlacement(spans.spanX, spans.spanY)
+            val undo = {
+                if (searchItem != null) layout.restore(listOf(searchItem))
+                else app.prefs.set(Prefs.HOME_SEARCH_PLACEMENT, oldPlacement)
+            }
+            if (placement == null) { undo(); return@show }
+            bindDroppedWidget(info, placement) { stored -> if (stored == null) undo() }
+        }
+    }
 
     override fun deleteWidget(item: LayoutItem) {
         if (item.type == ItemType.WIDGET && item.appWidgetId >= 0) runCatching { host.deleteAppWidgetId(item.appWidgetId) }
@@ -206,12 +250,15 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
     }
 
     /** Toggles the widget's built-in padding (widget popup → Padding). */
-    fun setWidgetPadding(item: LayoutItem, enabled: Boolean) {
-        app.layout.update(item.copy(extras = WidgetExtras.withPadding(item.extras, enabled)))
+    override fun setWidgetPadding(item: LayoutItem, enabled: Boolean) {
+        val latest = app.layout.get(item.id) ?: item
+        app.layout.update(latest.copy(extras = WidgetExtras.withPadding(latest.extras, enabled)))
     }
 
+    override fun isPaddingEnabled(item: LayoutItem): Boolean = WidgetExtras.paddingEnabled(item.extras)
+
     /** Widget popup → Custom color. */
-    fun showCustomColorSheet(item: LayoutItem) = WidgetColorSheet.show(launcher, item)
+    override fun showCustomColorSheet(item: LayoutItem) = WidgetColorSheet.show(launcher, item)
 
     /** Updates layout items after widget ids changed (device restore). */
     fun remapWidgetIds(oldToNew: Map<Int, Int>) = WidgetRestore.remapWidgetIds(launcher, oldToNew)

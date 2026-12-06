@@ -83,6 +83,16 @@ class PopupMenuModelTest {
     }
 
     @Test
+    fun searchBarPopupOffersReplaceAndSettings() {
+        assertEquals(listOf(PopupAction.REPLACE, PopupAction.WIDGET_SETTINGS), PopupMenuModel.forSearchBar(inLayout = false).textList)
+        assertEquals(
+            listOf(PopupAction.REPLACE, PopupAction.WIDGET_SETTINGS, PopupAction.REMOVE, PopupAction.RESIZE),
+            PopupMenuModel.forSearchBar(inLayout = true).textList,
+        )
+        assertTrue(PopupMenuModel.forSearchBar(inLayout = true).iconRow.isEmpty())
+    }
+
+    @Test
     fun widgetSpanUsesPlatformCellRule() {
         assertEquals(1, Shortcuts.spanFor(40))
         assertEquals(2, Shortcuts.spanFor(110))

@@ -397,7 +397,8 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
             is SheetEntry.BuiltIn -> {
                 if (entry.kind == BuiltInKinds.SEARCH_BAR) {
                     val bar = org.openlauncher.ui.SearchBarView(ctx).apply {
-                        cornerRadiusDp = launcher.app.prefs[Prefs.SEARCHBAR_RADIUS]
+                        org.openlauncher.search.SearchBarStyler.apply(this, launcher, openSearchOnClick = false)
+                        rightIcon.isClickable = false
                         isClickable = false
                         isFocusable = false
                     }

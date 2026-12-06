@@ -55,4 +55,5 @@
 
     <!-- Shortcut-create activity (launcher actions for other launchers/apps) -->
     <string name="widgets_action_shortcut_label">Launcher action</string>
+    <string name="widgets_select_widget">Tap to select a widget</string>
 </resources>

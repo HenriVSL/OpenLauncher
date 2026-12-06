@@ -26,6 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.openlauncher.R
+import org.openlauncher.search.SearchExtraPrefs
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
@@ -48,7 +49,9 @@ class SearchProvidersFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
-        entries = SearchProviderList.editorEntries(ctx.app.prefs[Prefs.SEARCH_PROVIDERS]).toMutableList()
+        entries = SearchProviderList.editorEntries(
+            ctx.app.prefs[Prefs.SEARCH_PROVIDERS], SearchExtraPrefs.customProviders(ctx.app.prefs).map { it.id },
+        ).toMutableList()
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         box.addView(TextView(ctx).apply {
             setText(R.string.settings_providers_info)
@@ -122,8 +125,9 @@ class SearchProvidersFragment : Fragment() {
             nameL.error = if (n.isEmpty()) getString(R.string.settings_providers_name_missing) else null
             urlL.error = if (!SearchProviderList.isValidTemplate(u)) getString(R.string.settings_providers_url_invalid) else null
             if (n.isNotEmpty() && SearchProviderList.isValidTemplate(u)) {
+                val p = SearchExtraPrefs.addCustomProvider(ctx.app.prefs, n, u) ?: return@setOnClickListener
                 val firstDisabled = entries.indexOfFirst { !it.enabled }.let { if (it < 0) entries.size else it }
-                entries.add(firstDisabled, SearchProviderList.Entry(SearchProviderList.custom(n, u), true))
+                entries.add(firstDisabled, SearchProviderList.Entry(p.id, true))
                 adapter.notifyItemInserted(firstDisabled)
                 save()
                 dialog.dismiss()
@@ -175,15 +179,14 @@ class SearchProvidersFragment : Fragment() {
             val texts = row.getChildAt(1) as LinearLayout
             (texts.getChildAt(0) as TextView).text = SettingsTabScreens.providerLabel(row.context, e.id)
             (texts.getChildAt(1) as TextView).apply {
-                val custom = SearchProviderList.parseCustom(e.id)
-                text = custom?.urlTemplate
+                val custom = if (e.isCustom) SearchExtraPrefs.customProviders(row.context.app.prefs).firstOrNull { it.id == e.id } else null
+                text = custom?.webUrl
                 visibility = if (custom == null) View.GONE else View.VISIBLE
             }
             val check = row.getChildAt(2) as MaterialCheckBox
             val delete = row.getChildAt(3)
             check.setOnCheckedChangeListener(null)
             check.isChecked = e.enabled
-            check.visibility = if (e.isCustom) View.GONE else View.VISIBLE
             delete.visibility = if (e.isCustom) View.VISIBLE else View.GONE
             check.setOnCheckedChangeListener { _, checked ->
                 val i = holder.bindingAdapterPosition
@@ -194,6 +197,7 @@ class SearchProvidersFragment : Fragment() {
             delete.setOnClickListener {
                 val i = holder.bindingAdapterPosition
                 if (i == RecyclerView.NO_POSITION) return@setOnClickListener
+                SearchExtraPrefs.removeCustomProvider(row.context.app.prefs, entries[i].id)
                 entries.removeAt(i)
                 notifyItemRemoved(i)
                 save()

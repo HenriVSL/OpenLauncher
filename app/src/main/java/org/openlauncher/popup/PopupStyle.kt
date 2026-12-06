@@ -78,11 +78,18 @@ object UndoBar {
         val layout = launcher.app.layout
         val snapshot = snapshotFor(launcher, item)
         layout.remove(item.id)
-        if (!launcher.app.prefs[Prefs.LF_UNDO_BAR]) return
+        // Widget ids are released only once Undo is no longer possible.
+        val commit = { snapshot.filter { it.type == org.openlauncher.model.ItemType.WIDGET }.forEach { launcher.widgets.deleteWidget(it) } }
+        if (!launcher.app.prefs[Prefs.LF_UNDO_BAR]) { commit(); return }
         val bar = com.google.android.material.snackbar.Snackbar.make(
             launcher.root, org.openlauncher.R.string.popup_item_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG,
         )
         bar.setAction(org.openlauncher.R.string.popup_undo) { restore(launcher, snapshot) }
+        bar.addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {
+            override fun onDismissed(transientBottomBar: com.google.android.material.snackbar.Snackbar?, event: Int) {
+                if (event != DISMISS_EVENT_ACTION) commit()
+            }
+        })
         bar.show()
     }
 

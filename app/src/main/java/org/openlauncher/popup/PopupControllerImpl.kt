@@ -11,7 +11,6 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.Toast
-import org.json.JSONObject
 import org.openlauncher.DragPayload
 import org.openlauncher.Launcher
 import org.openlauncher.PopupController
@@ -25,6 +24,8 @@ import org.openlauncher.model.AppInfo
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.settings.SettingsActivity
+import org.openlauncher.settings.screens.SettingsScreens
 import org.openlauncher.util.AppActions
 
 /**
@@ -144,12 +145,30 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
         show(anchor, null, emptyList(), entries, emptyList())
     }
 
+    override fun showForSearchBar(item: LayoutItem?, anchor: View) {
+        val entries = PopupMenuModel.forSearchBar(inLayout = item != null).textList.map { a ->
+            entry(a) {
+                when (a) {
+                    PopupAction.REPLACE -> launcher.widgets.replaceSearchBar(item)
+                    PopupAction.WIDGET_SETTINGS -> AppActions.startIntent(
+                        launcher, SettingsActivity.intent(launcher, SettingsScreens.SEARCHBAR_DESKTOP),
+                    )
+                    PopupAction.REMOVE -> item?.let { UndoBar.remove(launcher, it) }
+                    PopupAction.RESIZE -> item?.let { launcher.home.startResize(it.id) }
+                    else -> {}
+                }
+            }
+        }
+        show(anchor, null, emptyList(), entries, emptyList())
+    }
+
     override fun showForWidget(item: LayoutItem, anchor: View) {
+        if (item.type == ItemType.SEARCH_WIDGET) return showForSearchBar(item, anchor)
         val provider = if (item.type == ItemType.WIDGET && item.appWidgetId >= 0) {
             runCatching { AppWidgetManager.getInstance(launcher).getAppWidgetInfo(item.appWidgetId)?.provider }.getOrNull()
         } else null
         val pkg = provider?.packageName ?: item.appKey?.component?.packageName
-        val padded = ItemExtras.getBool(item, ItemExtras.PADDING)
+        val padded = launcher.widgets.isPaddingEnabled(item)
         val actions = PopupMenuModel.forWidget(canResize = true).textList.filter {
             when (it) {
                 PopupAction.APP_INFO -> pkg != null
@@ -161,13 +180,10 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
             val labelRes = if (a == PopupAction.PADDING) (if (padded) R.string.popup_padding_on else R.string.popup_padding_off) else null
             entry(a, labelRes) {
                 when (a) {
-                    PopupAction.CUSTOM_COLOR -> WidgetColorDialog.show(launcher, item)
+                    PopupAction.CUSTOM_COLOR -> launcher.widgets.showCustomColorSheet(item)
                     PopupAction.APP_INFO -> pkg?.let { openPackageDetails(it) }
-                    PopupAction.REMOVE -> {
-                        if (item.type == ItemType.WIDGET) launcher.widgets.deleteWidget(item)
-                        app.layout.remove(item.id)
-                    }
-                    PopupAction.PADDING -> app.layout.update(ItemExtras.put(item, ItemExtras.PADDING, !padded))
+                    PopupAction.REMOVE -> UndoBar.remove(launcher, item)
+                    PopupAction.PADDING -> launcher.widgets.setWidgetPadding(item, !padded)
                     PopupAction.RESIZE -> launcher.home.startResize(item.id)
                     else -> {}
                 }
@@ -260,24 +276,8 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
             PopupAction.CUSTOM_COLOR -> R.string.popup_custom_color to R.drawable.popup_ic_edit
             PopupAction.PADDING -> R.string.popup_padding to R.drawable.popup_ic_edit
             PopupAction.RESIZE -> R.string.popup_resize to R.drawable.popup_ic_edit
+            PopupAction.REPLACE -> R.string.popup_replace to R.drawable.popup_ic_widgets
+            PopupAction.WIDGET_SETTINGS -> R.string.popup_widget_settings to R.drawable.popup_ic_edit
         }
-    }
-}
-
-/** Feature flags stored in [LayoutItem.extras] JSON. */
-object ItemExtras {
-    /** Widget: draw with the launcher's default padding (popup → Padding). */
-    const val PADDING = "padding"
-    /** Widget: background colour override (popup → Custom color), ARGB int; absent = default. */
-    const val COLOR = "color"
-
-    fun json(item: LayoutItem): JSONObject = item.extras?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
-
-    fun getBool(item: LayoutItem, key: String, default: Boolean = false) = json(item).optBoolean(key, default)
-
-    fun put(item: LayoutItem, key: String, value: Any?): LayoutItem {
-        val j = json(item)
-        if (value == null) j.remove(key) else j.put(key, value)
-        return item.copy(extras = if (j.length() == 0) null else j.toString())
     }
 }

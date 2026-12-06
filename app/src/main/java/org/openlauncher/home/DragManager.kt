@@ -1,7 +1,5 @@
 package org.openlauncher.home
 
-import android.app.Activity
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
@@ -16,7 +14,6 @@ import org.openlauncher.DragPayload
 import org.openlauncher.Launcher
 import org.openlauncher.R
 import org.openlauncher.Surface
-import org.openlauncher.actions.ActionPickerActivity
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
@@ -425,11 +422,13 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
                 launcher.folders.createFolder(target, dropped)
             }
             is DropDecision.AddToFolder -> {
-                val rank = layout.folderContents(d.folderId).size
-                when (p) {
-                    is DragPayload.Existing -> layout.update(p.item.copy(container = d.folderId, screen = 0, cellX = rank, cellY = 0, subX = 0, subY = 0, spanX = 1, spanY = 1))
-                    else -> place(p, d.folderId, 0, GridRect(rank * 2, 0, 1, 1))
+                val item = when (p) {
+                    is DragPayload.Existing -> p.item
+                    is DragPayload.App -> LayoutItem(type = ItemType.APP, container = d.folderId, appKey = p.app.key)
+                    is DragPayload.Shortcut -> shortcutItem(p, LayoutItem(type = ItemType.APP, container = d.folderId)) ?: return false
+                    else -> return false
                 }
+                org.openlauncher.folder.FolderActions.addToFolder(launcher, d.folderId, item)
             }
         }
         return true
@@ -454,19 +453,7 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
                 moved
             }
             is DragPayload.App -> layout.add(base.copy(appKey = p.app.key))
-            is DragPayload.Shortcut -> {
-                val si = p.shortcut
-                val serial = launcher.app.apps.serialFor(si.userHandle)
-                val component = si.activity ?: launcher.app.apps.findByPackage(si.`package`)
-                    .firstOrNull { it.key.userSerial == serial }?.key?.component
-                    ?: return null
-                layout.add(
-                    base.copy(
-                        type = ItemType.DEEP_SHORTCUT, appKey = AppKey(component, serial),
-                        intentUri = si.id, title = si.shortLabel?.toString(),
-                    )
-                )
-            }
+            is DragPayload.Shortcut -> shortcutItem(p, base)?.let { layout.add(it) }
             is DragPayload.Widget -> {
                 val serial = launcher.app.apps.serialFor(p.info.profile)
                 val template = base.copy(type = ItemType.WIDGET, appKey = AppKey(p.info.provider, serial))
@@ -477,25 +464,22 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         }
     }
 
+    private fun shortcutItem(p: DragPayload.Shortcut, base: LayoutItem): LayoutItem? {
+        val si = p.shortcut
+        val serial = launcher.app.apps.serialFor(si.userHandle)
+        val component = si.activity ?: launcher.app.apps.findByPackage(si.`package`)
+            .firstOrNull { it.key.userSerial == serial }?.key?.component
+            ?: return null
+        return base.copy(
+            type = ItemType.DEEP_SHORTCUT, appKey = AppKey(component, serial),
+            intentUri = si.id, title = si.shortLabel?.toString(),
+        )
+    }
+
     private fun placeBuiltIn(p: DragPayload.BuiltIn, base: LayoutItem): LayoutItem? {
-        if (p.kind.contains("search", ignoreCase = true)) {
-            return layout.add(base.copy(type = ItemType.SEARCH_WIDGET))
-        }
-        // Launcher action / activity / app-or-folder shortcuts: pick the target, then store an
-        // INTENT_SHORTCUT whose intentUri is the action value (see HomeControllerImpl.onItemClick).
-        val intent = Intent(launcher, ActionPickerActivity::class.java)
-        launcher.startForResult(intent) { code, data ->
-            if (code != Activity.RESULT_OK || data == null) return@startForResult
-            val value = data.getStringExtra(ActionPickerActivity.EXTRA_VALUE) ?: return@startForResult
-            val label = data.getStringExtra(ActionPickerActivity.EXTRA_LABEL)
-            val key = if (value.startsWith("app:")) AppKey.unflatten(value.removePrefix("app:")) else null
-            val stored = base.copy(type = ItemType.INTENT_SHORTCUT, spanX = 1, spanY = 1, intentUri = value, title = label, appKey = key)
-            // The spot may have been taken meanwhile.
-            val c = ctrl.config
-            val occ = Placement.desktopOccupancy(layout.items.value, stored.screen, c.columns, c.rows, c.subgrid)
-            if (stored.container != Container.DESKTOP || occ.isFree(Placement.rectOf(stored))) layout.add(stored)
-            else ctrl.findPlacement(1, 1)?.let { layout.add(stored.copy(screen = it.screen, cellX = it.cellX, cellY = it.cellY, subX = it.subX, subY = it.subY)) }
-        }
+        // The widgets package owns every built-in kind (search bar, launcher action, activity,
+        // apps-or-folder, legacy create-shortcut); shortcut kinds open a picker and store later.
+        launcher.widgets.createBuiltInItem(p.kind, base) { }
         return null
     }
 }

@@ -100,7 +100,7 @@ class ActionControllerImpl(private val launcher: Launcher) : ActionController {
         return try {
             launcher.getSystemService(LauncherApps::class.java)
                 .startShortcut(v.packageName, v.shortcutId, source?.let { AppActions.boundsOf(it) }, null, user)
-            launcher.app.usage.recordLaunch("sc:${v.packageName}/${v.shortcutId}")
+            launcher.app.usage.recordLaunch(org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(v.packageName, v.shortcutId))
             true
         } catch (e: Exception) {
             // SecurityException when not the default launcher, IllegalStateException when locked user,

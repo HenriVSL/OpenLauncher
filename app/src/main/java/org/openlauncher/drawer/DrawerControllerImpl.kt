@@ -84,6 +84,8 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     // ---- Data ----
     private var allApps: List<AppInfo> = emptyList()
+    private var rawApps: List<AppInfo> = emptyList()
+    private var lastIconVersion = -1
     private var hidden: Set<AppKey> = emptySet()
     private var groups: List<DrawerGroup> = emptyList()
     private var overrides: Map<String, DrawerCategory> = emptyMap()
@@ -301,14 +303,18 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     private fun observe() {
         scope.launch {
-            combine(app.apps.apps, app.hiddenApps.hidden, groupStore.groups, groupStore.categoryOverrides) { a, h, g, o ->
-                arrayOf(a, h, g, o)
+            combine(app.apps.apps, app.hiddenApps.hidden, groupStore.groups, groupStore.categoryOverrides, combine(app.icons.version, app.icons.overrides.version) { a, b -> a + b * 1_000_003 }) { a, h, g, o, v ->
+                arrayOf(a, h, g, o, v)
             }.collect { arr ->
                 @Suppress("UNCHECKED_CAST")
                 run {
                     val newApps = arr[0] as List<AppInfo>
-                    if (newApps !== allApps) prewarmIcons(newApps)
-                    allApps = newApps
+                    val iconVersion = arr[4] as Int
+                    if (newApps !== rawApps || iconVersion != lastIconVersion) prewarmIcons(newApps)
+                    rawApps = newApps
+                    lastIconVersion = iconVersion
+                    // Per-app label overrides (Edit shortcut dialog) apply everywhere in the drawer.
+                    allApps = newApps.map { a -> app.icons.labelFor(a).let { l -> if (l == a.label) a else a.copy(label = l) } }
                     hidden = arr[1] as Set<AppKey>
                     groups = arr[2] as List<DrawerGroup>
                     overrides = arr[3] as Map<String, DrawerCategory>

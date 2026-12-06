@@ -87,4 +87,6 @@
     <string name="popup_action_launcher_settings">Launcher settings</string>
     <string name="popup_action_shortcut">Shortcut</string>
     <string name="popup_action_launch">Launch %1$s</string>
+    <string name="popup_replace">Replace</string>
+    <string name="popup_widget_settings">Widget settings</string>
 </resources>

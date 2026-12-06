@@ -9,6 +9,8 @@ enum class PopupAction {
     SELECT_APPS, SORT,
     // Widget
     CUSTOM_COLOR, PADDING, RESIZE,
+    // Desktop search bar
+    REPLACE, WIDGET_SETTINGS,
 }
 
 /** Per-surface toggles from Look & feel → Popup menu. */
@@ -76,5 +78,15 @@ object PopupMenuModel {
     fun forWidget(canResize: Boolean): PopupSpec = PopupSpec(
         emptyList(),
         listOfNotNull(PopupAction.CUSTOM_COLOR, PopupAction.APP_INFO, PopupAction.REMOVE, PopupAction.PADDING, PopupAction.RESIZE.takeIf { canResize }),
+    )
+
+    /**
+     * Desktop search bar: Replace (swap it for an installed widget) and Widget settings (the bar's
+     * style page). The movable search widget ([inLayout]) can also be removed and resized.
+     */
+    fun forSearchBar(inLayout: Boolean): PopupSpec = PopupSpec(
+        emptyList(),
+        listOf(PopupAction.REPLACE, PopupAction.WIDGET_SETTINGS) +
+            (if (inLayout) listOf(PopupAction.REMOVE, PopupAction.RESIZE) else emptyList()),
     )
 }

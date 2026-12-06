@@ -24,13 +24,14 @@ class SearchProviderListTest {
         assertFalse(e.drop(2).any { it.enabled })
     }
 
-    @Test fun customEntriesSurviveCommas() {
-        val c = SearchProviderList.custom("A, B", "https://x.org/s?q=%s&t=1,2")
-        val pref = SearchProviderList.format(listOf("google", c))
-        assertEquals(2, pref.split(',').size)
-        val back = SearchProviderList.parse(pref)
-        assertEquals(listOf("google", c), back)
-        assertEquals(SearchProviderList.Custom("A, B", "https://x.org/s?q=%s&t=1,2"), SearchProviderList.parseCustom(back[1]))
+    @Test fun customProvidersUseSearchIds() {
+        // Enabled custom ids keep their place; disabled ones follow the built-ins; unknown ids drop.
+        val e = SearchProviderList.editorEntries("custom_2,google,custom_9", listOf("custom_1", "custom_2"))
+        assertEquals(listOf("custom_2", "google"), e.take(2).map { it.id })
+        assertTrue(e[0].isCustom)
+        assertEquals(SearchProviderList.Entry("custom_1", false), e.last())
+        assertFalse(e.any { it.id == "custom_9" })
+        assertEquals("custom_2,google", SearchProviderList.toPref(e))
     }
 
     @Test fun toPrefKeepsOnlyEnabledInOrder() {
@@ -51,8 +52,6 @@ class SearchProviderListTest {
         assertTrue(SearchProviderList.isValidTemplate("https://e.com/?q=%s"))
         assertFalse(SearchProviderList.isValidTemplate("https://e.com/"))
         assertFalse(SearchProviderList.isValidTemplate("ftp://e.com/%s"))
-        assertNull(SearchProviderList.parseCustom("google"))
-        assertNull(SearchProviderList.parseCustom("custom:|x"))
     }
 
     @Test fun duplicatesAndBlanksDropped() {

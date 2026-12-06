@@ -236,7 +236,9 @@ object SettingsTabScreens {
     }
 
     fun providerLabel(ctx: Context, id: String): String {
-        SearchProviderList.parseCustom(id)?.let { return it.name }
+        if (id.startsWith(org.openlauncher.search.logic.SearchProviders.CUSTOM_PREFIX)) {
+            return org.openlauncher.search.SearchExtraPrefs.customProviders(ctx.app.prefs).firstOrNull { it.id == id }?.name ?: id
+        }
         val i = SearchProviderList.BUILT_IN.indexOf(id)
         return ctx.resources.getStringArray(R.array.settings_provider_names).getOrNull(i) ?: id
     }

@@ -95,6 +95,11 @@ interface PopupController {
     fun showForFolder(folder: LayoutItem, anchor: View)
     /** Popup for a placed widget (Custom color, App info, Remove, Padding, Resize). */
     fun showForWidget(item: LayoutItem, anchor: View)
+    /**
+     * Popup for the desktop search bar (Replace, Widget settings). [item] is the movable search
+     * widget, or null for the bar laid out by home in the dock / pinned position.
+     */
+    fun showForSearchBar(item: LayoutItem?, anchor: View)
     fun openEditDialog(item: LayoutItem)
     fun dismiss()
 }
@@ -124,6 +129,28 @@ interface WidgetController {
      */
     fun bindDroppedWidget(info: AppWidgetProviderInfo, placement: LayoutItem, onResult: (LayoutItem?) -> Unit)
     fun deleteWidget(item: LayoutItem)
+    /**
+     * Creates and stores the item for a [DragPayload.BuiltIn] drop at [placement] (search bar,
+     * launcher action, activity, apps-or-folder, legacy create-shortcut). Shortcut kinds open a
+     * picker first; [onResult] gets the stored item, or null when cancelled.
+     */
+    fun createBuiltInItem(kind: String, placement: LayoutItem, onResult: (LayoutItem?) -> Unit)
+    /**
+     * Opens an INTENT_SHORTCUT item: an internal `openlauncher://action/...` URI runs its action
+     * (folder:<id> opens the folder), anything else is started as an Intent.toUri(0) intent.
+     */
+    fun openIntentShortcut(item: LayoutItem, source: View?): Boolean
+    /** Widget popup → Custom color. */
+    fun showCustomColorSheet(item: LayoutItem)
+    /** Widget popup → Padding: turns the widget's built-in padding on or off. */
+    fun setWidgetPadding(item: LayoutItem, enabled: Boolean)
+    fun isPaddingEnabled(item: LayoutItem): Boolean
+    /**
+     * Search bar → Replace: picks an installed widget ("Tap to select a widget") and puts it in
+     * place of the search bar. [searchItem] is the search widget item, or null for home's own bar
+     * (search bar placement then becomes None and the widget goes on the desktop).
+     */
+    fun replaceSearchBar(searchItem: LayoutItem?)
 }
 
 /** Runs actions bound to gestures, the Home button and per-icon swipes. */

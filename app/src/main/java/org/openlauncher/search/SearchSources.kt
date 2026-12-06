@@ -76,7 +76,7 @@ object ContactsSource {
  */
 object ShortcutSource {
 
-    fun usageKey(info: ShortcutInfo) = "sc:${info.`package`}/${info.id}"
+    fun usageKey(info: ShortcutInfo) = org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(info.`package`, info.id)
 
     fun loadAll(context: Context): List<ShortcutInfo> {
         val la = context.getSystemService(LauncherApps::class.java) ?: return emptyList()

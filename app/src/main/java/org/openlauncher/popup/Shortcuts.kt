@@ -47,7 +47,7 @@ object Shortcuts {
         }
     }
 
-    fun usageKey(pkg: String, id: String) = "sc:$pkg/$id"
+    fun usageKey(pkg: String, id: String) = org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(pkg, id)
 
     fun icon(context: Context, info: ShortcutInfo) =
         runCatching { context.getSystemService(LauncherApps::class.java).getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi) }.getOrNull()

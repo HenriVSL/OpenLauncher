@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -41,6 +42,7 @@ import org.openlauncher.data.set
 import org.openlauncher.model.Container
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.search.SearchBarStyler
 import org.openlauncher.settings.SettingsActivity
 import org.openlauncher.util.AppActions
 
@@ -77,7 +79,11 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         home.callbacks = this
         home.workspace.listener = this
         home.workspace.editListener = this
-        home.searchBar.setOnClickListener { launcher.search.open() }
+        SearchBarStyler.apply(home.searchBar, launcher)
+        home.searchBar.setOnLongClickListener {
+            if (!dragManager.isDragging && !editing) launcher.popup.showForSearchBar(null, it)
+            true
+        }
         home.editBar.house.setOnClickListener { setDefaultPage(home.workspace.currentPage) }
         home.editBar.wallpapers.setOnClickListener { openWallpaperPicker() }
         home.editBar.settings.setOnClickListener {
@@ -104,6 +110,13 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             }
         }
         scope.launch { app.apps.changes.collect { onPackageChange(it) } }
+        // Icon pack, shape or per-package icon changes: reload icons in place.
+        scope.launch {
+            app.icons.version.drop(1).collect {
+                binder.invalidateIcons()
+                bind(layout.items.value, app.apps.apps.value)
+            }
+        }
     }
 
     // ---- Settings and binding ----
@@ -164,7 +177,18 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             ensurePages(Placement.pagesNeeded(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT]))
             applyWindowFlags()
         }
+        restyleSearchBars()
         updateEditBar()
+    }
+
+    /** Search bar settings (radius, right-hand icon) on home's bar and every search widget. */
+    private fun restyleSearchBars() {
+        SearchBarStyler.apply(home.searchBar, launcher)
+        for (item in binder.boundItems) {
+            if (item.type != ItemType.SEARCH_WIDGET) continue
+            val frame = binder.viewFor(item.id) as? ViewGroup ?: continue
+            (frame.getChildAt(0) as? org.openlauncher.ui.SearchBarView)?.let { SearchBarStyler.apply(it, launcher) }
+        }
     }
 
     private fun addSearchWidgetIfMissing() {
@@ -376,19 +400,13 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         val ok = runCatching {
             launcher.getSystemService(LauncherApps::class.java)
                 .startShortcut(key.component.packageName, id, AppActions.boundsOf(view), null, user)
+            app.usage.recordLaunch(org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(key.component.packageName, id))
         }.isSuccess
         if (!ok) Toast.makeText(launcher, "Can't open shortcut", Toast.LENGTH_SHORT).show()
     }
 
     private fun startIntentShortcut(item: LayoutItem, view: View) {
-        val uri = item.intentUri ?: return
-        // A plain Intent.toUri(0) is a legacy shortcut; anything else is an action value
-        // ("app:", "shortcut:", "intent:", launcher action ids) for the action controller.
-        if (uri.contains("#Intent;") && !uri.startsWith("intent:")) {
-            runCatching { Intent.parseUri(uri, 0) }.getOrNull()?.let { AppActions.startIntent(launcher, it, view) }
-        } else {
-            launcher.actions.run(uri, view)
-        }
+        launcher.widgets.openIntentShortcut(item, view)
     }
 
     override fun onItemLongClick(item: LayoutItem, view: View, surface: Surface) {

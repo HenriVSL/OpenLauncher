@@ -52,6 +52,13 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
         shortcutCache.clear()
     }
 
+    /** Drops icon and folder views (not widgets) so the next [bind] reloads their icons. */
+    fun invalidateIcons() {
+        val ids = bound.filterValues { isIcon(it.item) }.keys.toList()
+        for (id in ids) bound.remove(id)?.let { (it.view.parent as? ViewGroup)?.removeView(it.view) }
+        shortcutCache.clear()
+    }
+
     fun bind(items: List<LayoutItem>, apps: List<AppInfo>) {
         val labels = HashMap<org.openlauncher.model.AppKey, String>(apps.size)
         for (a in apps) labels[a.key] = a.label

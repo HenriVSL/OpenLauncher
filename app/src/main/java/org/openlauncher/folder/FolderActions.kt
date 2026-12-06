@@ -36,9 +36,7 @@ object FolderActions {
                     launcher.app.usage.recordLaunch(Shortcuts.usageKey(key.component.packageName, id))
                 }
             }
-            ItemType.INTENT_SHORTCUT -> item.intentUri?.let { uri ->
-                runCatching { Intent.parseUri(uri, 0) }.getOrNull()?.let { AppActions.startIntent(launcher, it, source) }
-            }
+            ItemType.INTENT_SHORTCUT -> launcher.widgets.openIntentShortcut(item, source)
             else -> {}
         }
     }
