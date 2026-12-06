@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base app theme (settings, dialogs). Material You colours on Android 12+. -->
+    <style name="Theme.OpenLauncher" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
+
+    <style name="Theme.OpenLauncher.Settings" parent="Theme.OpenLauncher" />
+
+    <!-- Home: show the wallpaper behind a fully transparent window, edge to edge. -->
+    <style name="Theme.OpenLauncher.Home" parent="Theme.OpenLauncher">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
