@@ -13,6 +13,7 @@ export JAVA_HOME=~/android-studio-quail2-linux/android-studio/jbr   # system Jav
 - Kotlin + Android Views (no Compose). AGP 9 with built-in Kotlin. minSdk 26, targetSdk 36, compileSdk 37.
 - Dependencies are in `gradle/libs.versions.toml`: core-ktx, appcompat, recyclerview, material, coroutines. Prefer the platform and these; adding a dependency needs a strong reason (and no ad/analytics/tracking SDKs, ever).
 - Devices: virtual devices preferred over the real phone (Ulefone Armor 29 Pro, serial 5012BF3010002611). Emulator AVDs: `Final_Phone`, `Large_Phone`.
+- **The emulator crashes (KVM hardware error) while the SailfishOS SDK VirtualBox VMs run.** Ask the user, then `VBoxManage controlvm <vm> savestate` them before starting the emulator. See `~/Documents/ANDROID-EMULATOR-VS-VIRTUALBOX.md`.
 
 ## Architecture
 
