@@ -170,6 +170,17 @@
         </provider>
         <!-- ==== end Settings / actions / backup area ==== -->
 
+        <!-- ==== Quick start area (quickstart package): first-run setup and layout import ==== -->
+        <activity
+            android:name=".quickstart.QuickStartActivity"
+            android:exported="false"
+            android:label="@string/quickstart_title"
+            android:taskAffinity="org.openlauncher.quickstart"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/Theme.OpenLauncher.Settings" />
+        <!-- ==== end Quick start area ==== -->
+
     </application>
 
 </manifest>
