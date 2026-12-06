@@ -1,31 +1,569 @@
 package org.openlauncher.home
 
+import android.app.WallpaperColors
+import android.app.WallpaperManager
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.os.Build
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.PopupMenu
+import android.widget.Toast
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.openlauncher.DragController
 import org.openlauncher.DragPayload
 import org.openlauncher.HomeController
 import org.openlauncher.Launcher
+import org.openlauncher.R
 import org.openlauncher.Surface
+import org.openlauncher.actions.Gesture
+import org.openlauncher.app
+import org.openlauncher.data.AppRepository
+import org.openlauncher.data.Prefs
+import org.openlauncher.data.SearchBarPlacement
+import org.openlauncher.data.TriState
+import org.openlauncher.data.get
+import org.openlauncher.data.set
+import org.openlauncher.model.Container
+import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.settings.SettingsActivity
+import org.openlauncher.util.AppActions
 
-/** PLACEHOLDER — the home agent replaces this with the real workspace, dock and drag layer. */
-class HomeControllerImpl(private val launcher: Launcher, private val container: FrameLayout) : HomeController, DragController {
-    fun start() {}
-    override val currentPage = 0
-    override val pageCount = 1
-    override fun isOnDefaultPage() = true
-    override fun goToDefaultPage(animate: Boolean) {}
-    override fun jumpToPage(page: Int) {}
-    override fun enterEditMode() {}
-    override fun exitEditMode() {}
-    override val isInEditMode = false
-    override fun toggleDock() {}
-    override fun reloadSettings() {}
-    override fun onBackPressed() = false
-    override fun viewFor(itemId: Long): View? = null
-    override fun startResize(itemId: Long) {}
-    override fun findPlacement(spanX: Int, spanY: Int): LayoutItem? = null
-    override fun startDrag(payload: DragPayload, view: View, touchX: Float, touchY: Float, source: Surface) {}
-    override val isDragging = false
+/**
+ * The home screen: desktop pages, dock, page indicator, desktop search bar, edit mode, widget
+ * resizing and every drop target on the home screen (implements both [HomeController] and
+ * [DragController]).
+ */
+class HomeControllerImpl(private val launcher: Launcher, private val container: FrameLayout) :
+    HomeController, DragController, HomeView.Callbacks, HomeBinder.Handler, PagedView.Listener, Workspace.EditListener {
+
+    private val app = launcher.app
+    private val prefs = app.prefs
+    private val layout = app.layout
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val home = HomeView(launcher)
+    private val binder = HomeBinder(launcher, home, this)
+    private val dragManager = DragManager(launcher, this)
+
+    var config: HomeConfig = HomeConfig.read(prefs)
+        private set
+
+    private var editing = false
+    private var resizeFrame: View? = null
+    private var cardMenu: PopupMenu? = null
+    private var downRawX = 0f
+    private var downRawY = 0f
+
+    val isLocked: Boolean get() = prefs[Prefs.HOME_LOCK_LAYOUT]
+
+    fun start() {
+        container.addView(home, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        home.callbacks = this
+        home.workspace.listener = this
+        home.workspace.editListener = this
+        home.searchBar.setOnClickListener { launcher.search.open() }
+        home.editBar.house.setOnClickListener { setDefaultPage(home.workspace.currentPage) }
+        home.editBar.wallpapers.setOnClickListener { openWallpaperPicker() }
+        home.editBar.settings.setOnClickListener {
+            runCatching { launcher.startActivity(Intent(launcher, SettingsActivity::class.java)) }
+        }
+        launcher.lifecycle.addObserver(LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_DESTROY) scope.cancel() })
+        home.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = updateWallpaper(home.workspace.scrollPos)
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
+
+        applyConfig()
+        home.workspace.snapToPage(defaultPage, false)
+
+        scope.launch {
+            combine(layout.items, app.apps.apps) { items, apps -> items to apps }.collect { (items, apps) ->
+                bind(items, apps)
+            }
+        }
+        scope.launch {
+            val apps = app.apps.apps.first { it.isNotEmpty() }
+            if (layout.isEmpty) {
+                DefaultLayoutLoader(launcher).load(layout, apps, config.dockIcons, config.columns, config.rows)
+            }
+        }
+        scope.launch { app.apps.changes.collect { onPackageChange(it) } }
+    }
+
+    // ---- Settings and binding ----
+
+    private fun applyConfig() {
+        val c = config
+        binder.setConfig(c)
+        binder.clear()
+        home.config = c
+        home.dockHidden = c.dockOverlay
+        val ws = home.workspace
+        ws.removeAllViews()
+        ws.effect = c.transition
+        ws.infinite = c.infinite
+        ws.animationsEnabled = !c.disableAnimations
+        ensurePages(Placement.pagesNeeded(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT]))
+        val dock = home.dock
+        dock.removeAllViews()
+        dock.infinite = c.dockInfinite
+        dock.animationsEnabled = !c.disableAnimations
+        for (i in 0 until c.dockPages) {
+            dock.addView(CellLayout(launcher, c.dockIcons, 1).apply { labelsShown = c.dockLabels })
+        }
+        dock.snapToPage(0, false)
+        applyWindowFlags()
+        bind(layout.items.value, app.apps.apps.value)
+    }
+
+    private fun newPage() = CellLayout(launcher, config.columns, config.rows).apply { labelsShown = config.labels }
+
+    private fun ensurePages(n: Int) {
+        val ws = home.workspace
+        val target = n.coerceAtLeast(1)
+        while (ws.pageCount < target) ws.addPage(newPage())
+        while (ws.pageCount > target) ws.removeLastPage()
+        home.indicator.count = ws.pageCount
+        home.requestLayout()
+    }
+
+    private fun bind(items: List<LayoutItem>, apps: List<org.openlauncher.model.AppInfo>) {
+        ensurePages(Placement.pagesNeeded(items, prefs[Prefs.HOME_PAGE_COUNT]))
+        binder.bind(items, apps)
+    }
+
+    override fun reloadSettings() {
+        val c = HomeConfig.read(prefs)
+        val old = config
+        if (c != old) {
+            config = c
+            applyConfig()
+            if (c.searchPlacement == SearchBarPlacement.WIDGET && old.searchPlacement != SearchBarPlacement.WIDGET) addSearchWidgetIfMissing()
+        } else {
+            ensurePages(Placement.pagesNeeded(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT]))
+            applyWindowFlags()
+        }
+        updateEditBar()
+    }
+
+    private fun addSearchWidgetIfMissing() {
+        if (layout.items.value.any { it.type == ItemType.SEARCH_WIDGET }) return
+        val p = findPlacement(minOf(4, config.columns), 1) ?: return
+        layout.add(p.copy(type = ItemType.SEARCH_WIDGET))
+    }
+
+    /** Status bar visibility and icon tint on home (Look & feel). */
+    private fun applyWindowFlags() {
+        val window = launcher.window
+        val ctl = WindowCompat.getInsetsController(window, window.decorView)
+        if (prefs[Prefs.LF_SHOW_STATUS_BAR]) ctl.show(WindowInsetsCompat.Type.statusBars()) else ctl.hide(WindowInsetsCompat.Type.statusBars())
+        val dark = when (prefs[Prefs.LF_DARK_ICONS]) {
+            TriState.ON -> true
+            TriState.OFF -> false
+            TriState.AUTO -> if (Build.VERSION.SDK_INT >= 27) {
+                runCatching {
+                    val colors = WallpaperManager.getInstance(launcher).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                    colors != null && Build.VERSION.SDK_INT >= 31 && (colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+                }.getOrDefault(false)
+            } else false
+        }
+        ctl.isAppearanceLightStatusBars = dark
+        ctl.isAppearanceLightNavigationBars = dark
+    }
+
+    // ---- Pages ----
+
+    private val defaultPage: Int get() = prefs[Prefs.HOME_DEFAULT_PAGE].coerceIn(0, maxOf(home.workspace.pageCount - 1, 0))
+
+    override val currentPage: Int get() = home.workspace.currentPage.coerceAtMost(maxOf(pageCount - 1, 0))
+    override val pageCount: Int get() = home.workspace.pageCount
+
+    override fun isOnDefaultPage() = currentPage == defaultPage
+    override fun goToDefaultPage(animate: Boolean) = home.workspace.snapToPage(defaultPage, animate)
+    override fun jumpToPage(page: Int) = home.workspace.snapToPage(page.coerceIn(0, maxOf(pageCount - 1, 0)))
+
+    /** Appends an empty page and returns its index. */
+    fun addPage(): Int {
+        val n = pageCount + 1
+        prefs.set(Prefs.HOME_PAGE_COUNT, n)
+        ensurePages(n)
+        return n - 1
+    }
+
+    /** Removes up to [max] empty pages from the end (pages added while dragging). */
+    fun trimTrailingEmptyPages(max: Int) {
+        var left = max
+        while (left-- > 0 && pageCount > 1) {
+            val last = pageCount - 1
+            if (layout.items.value.any { it.container == Container.DESKTOP && it.screen == last }) break
+            prefs.set(Prefs.HOME_PAGE_COUNT, last)
+            if (currentPage >= last) home.workspace.snapToPage(last - 1, false)
+            ensurePages(last)
+        }
+    }
+
+    private fun setDefaultPage(page: Int) {
+        if (page !in 0 until pageCount) return
+        prefs.set(Prefs.HOME_DEFAULT_PAGE, page)
+        updateEditBar()
+    }
+
+    private fun updateEditBar() {
+        home.editBar.setDefault(home.workspace.currentPage == defaultPage)
+        home.editBar.house.visibility = if (home.workspace.currentPage < pageCount) View.VISIBLE else View.INVISIBLE
+    }
+
+    private fun movePage(from: Int, to: Int) {
+        val n = pageCount
+        val map = PageMath.moveMapping(from, to, n)
+        val changed = layout.items.value.filter { it.container == Container.DESKTOP && it.screen in 0 until n && map[it.screen] != it.screen }
+            .map { it.copy(screen = map[it.screen]) }
+        layout.updateAll(changed)
+        prefs.set(Prefs.HOME_DEFAULT_PAGE, PageMath.defaultAfterMove(prefs[Prefs.HOME_DEFAULT_PAGE], from, to, n))
+        home.workspace.snapToPage(to, false)
+        updateEditBar()
+    }
+
+    private fun removePage(page: Int) {
+        val n = pageCount
+        if (n <= 1 || page !in 0 until n) return
+        val all = layout.items.value
+        val top = all.filter { it.container == Container.DESKTOP && it.screen == page }
+        val folderIds = top.filter { it.type == ItemType.FOLDER }.map { it.id }.toSet()
+        val removed = top + all.filter { it.container in folderIds }
+        val oldDefault = prefs[Prefs.HOME_DEFAULT_PAGE]
+        for (it in top) layout.remove(it.id)
+        layout.updateAll(layout.items.value.filter { it.container == Container.DESKTOP && it.screen > page }.map { it.copy(screen = it.screen - 1) })
+        prefs.set(Prefs.HOME_DEFAULT_PAGE, PageMath.defaultAfterRemove(oldDefault, page, n))
+        prefs.set(Prefs.HOME_PAGE_COUNT, n - 1)
+        ensurePages(Placement.pagesNeeded(layout.items.value, n - 1))
+        home.workspace.snapToPage(minOf(page, pageCount - 1), false)
+        updateEditBar()
+        showUndo(R.string.home_page_removed, onUndo = {
+            layout.updateAll(layout.items.value.filter { it.container == Container.DESKTOP && it.screen >= page }.map { it.copy(screen = it.screen + 1) })
+            prefs.set(Prefs.HOME_PAGE_COUNT, pageCount + 1)
+            ensurePages(pageCount + 1)
+            layout.restore(removed)
+            prefs.set(Prefs.HOME_DEFAULT_PAGE, oldDefault)
+            home.workspace.snapToPage(page, false)
+            updateEditBar()
+        }, onCommit = { deleteWidgets(removed) })
+    }
+
+    /** Removes a desktop/dock item (and a folder's contents) with an Undo bar. */
+    fun removeWithUndo(item: LayoutItem) {
+        val removed = listOf(item) + layout.items.value.filter { it.container == item.id }
+        layout.remove(item.id)
+        showUndo(R.string.home_item_removed, onUndo = { layout.restore(removed) }, onCommit = { deleteWidgets(removed) })
+    }
+
+    private fun deleteWidgets(items: List<LayoutItem>) {
+        for (it in items) if (it.type == ItemType.WIDGET) launcher.widgets.deleteWidget(it)
+    }
+
+    private fun showUndo(text: Int, onUndo: () -> Unit, onCommit: () -> Unit) {
+        if (!prefs[Prefs.LF_UNDO_BAR]) { onCommit(); return }
+        Snackbar.make(home, text, Snackbar.LENGTH_LONG)
+            .setAction(R.string.home_undo) { onUndo() }
+            .addCallback(object : Snackbar.Callback() {
+                override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                    if (event != DISMISS_EVENT_ACTION) onCommit()
+                }
+            })
+            .show()
+    }
+
+    // ---- PagedView.Listener (workspace) ----
+
+    override fun onScroll(pos: Float) {
+        val n = pageCount
+        home.indicator.setPosition(if (config.infinite) pos else pos.coerceIn(0f, maxOf(n - 1, 0).toFloat()))
+        updateWallpaper(pos)
+    }
+
+    override fun onPageSettled(page: Int) {
+        updateEditBar()
+    }
+
+    override fun onEdgeSwipe(next: Boolean) {
+        if (editing) return
+        // A left swipe asks for the next page.
+        onGesture(if (next) Gesture.SWIPE_LEFT else Gesture.SWIPE_RIGHT)
+    }
+
+    private fun updateWallpaper(pos: Float) {
+        val token = home.windowToken ?: return
+        val n = pageCount
+        runCatching {
+            val wm = WallpaperManager.getInstance(launcher)
+            wm.setWallpaperOffsetSteps(if (n > 1) 1f / (n - 1) else 1f, 1f)
+            wm.setWallpaperOffsets(token, PageMath.wallpaperOffset(pos, n, config.wallpaperScroll), 0.5f)
+        }
+    }
+
+    // ---- HomeView.Callbacks ----
+
+    override val gesturesEnabled: Boolean get() = !dragManager.isDragging && resizeFrame == null
+
+    override fun onGesture(gesture: Gesture) {
+        launcher.actions.onGesture(gesture, home)
+    }
+
+    override fun onItemSwipe(item: LayoutItem, up: Boolean): Boolean {
+        val action = if (up) item.swipeUpAction else item.swipeDownAction
+        val v = binder.viewFor(item.id)
+        if (!action.isNullOrEmpty() && action != "none") {
+            return launcher.actions.run(action, v)
+        }
+        if (item.type == ItemType.FOLDER && item.swipeToOpen && v != null) {
+            launcher.folders.open(item, v)
+            return true
+        }
+        return false
+    }
+
+    override fun onEmptyLongPress() = enterEditMode()
+
+    // ---- HomeBinder.Handler ----
+
+    override fun onItemTouchDown(item: LayoutItem, view: View, ev: MotionEvent) {
+        downRawX = ev.rawX
+        downRawY = ev.rawY
+    }
+
+    override fun onItemClick(item: LayoutItem, view: View) {
+        if (dragManager.isDragging || editing) return
+        when (item.type) {
+            ItemType.APP -> item.appKey?.let { AppActions.launch(launcher, it, view) }
+            ItemType.DEEP_SHORTCUT -> startShortcut(item, view)
+            ItemType.INTENT_SHORTCUT -> startIntentShortcut(item, view)
+            ItemType.FOLDER -> {
+                val first = layout.folderContents(item.id).firstOrNull()
+                if (item.swipeToOpen && first != null) onItemClick(first, view)
+                else launcher.folders.open(item, view)
+                return
+            }
+            ItemType.WIDGET, ItemType.SEARCH_WIDGET -> return
+        }
+        if (item.container == Container.DOCK && config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) home.dockHidden = true
+    }
+
+    private fun startShortcut(item: LayoutItem, view: View) {
+        val key = item.appKey ?: return
+        val id = item.intentUri ?: return
+        val user = app.apps.userFor(key.userSerial) ?: return
+        val ok = runCatching {
+            launcher.getSystemService(LauncherApps::class.java)
+                .startShortcut(key.component.packageName, id, AppActions.boundsOf(view), null, user)
+        }.isSuccess
+        if (!ok) Toast.makeText(launcher, "Can't open shortcut", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun startIntentShortcut(item: LayoutItem, view: View) {
+        val uri = item.intentUri ?: return
+        // A plain Intent.toUri(0) is a legacy shortcut; anything else is an action value
+        // ("app:", "shortcut:", "intent:", launcher action ids) for the action controller.
+        if (uri.contains("#Intent;") && !uri.startsWith("intent:")) {
+            runCatching { Intent.parseUri(uri, 0) }.getOrNull()?.let { AppActions.startIntent(launcher, it, view) }
+        } else {
+            launcher.actions.run(uri, view)
+        }
+    }
+
+    override fun onItemLongClick(item: LayoutItem, view: View, surface: Surface) {
+        if (dragManager.isDragging || editing) return
+        home.suppressGestures = true
+        when (item.type) {
+            ItemType.FOLDER -> launcher.popup.showForFolder(item, view)
+            ItemType.WIDGET, ItemType.SEARCH_WIDGET -> launcher.popup.showForWidget(item, view)
+            else -> launcher.popup.showForItem(item, view, surface)
+        }
+        if (!isLocked) dragManager.beginPending(item, view, downRawX, downRawY, surface)
+    }
+
+    // ---- DragController ----
+
+    override fun startDrag(payload: DragPayload, view: View, touchX: Float, touchY: Float, source: Surface) {
+        dismissResize()
+        dragManager.startDrag(payload, view, touchX, touchY, source)
+    }
+
+    override val isDragging: Boolean get() = dragManager.isDragging
+
+    // ---- Edit mode ----
+
+    override val isInEditMode: Boolean get() = editing
+
+    override fun enterEditMode() {
+        if (editing) return
+        dismissResize()
+        launcher.popup.dismiss()
+        dragManager.cancelPending()
+        editing = true
+        val h = home.height.toFloat()
+        val wsTop = home.workspaceTop.toFloat()
+        val wsH = (home.workspaceBottom - home.workspaceTop).toFloat().coerceAtLeast(1f)
+        val dp = launcher.resources.displayMetrics.density
+        val targetTop = home.insetTop + 72 * dp
+        val scale = ((h * 0.62f - targetTop) / wsH).coerceIn(0.4f, 0.7f)
+        val pivotY = ((targetTop - wsTop) / (1f - scale)).coerceAtLeast(0f)
+        home.setEditMode(true)
+        home.workspace.setEditMode(true, !config.disableAnimations, scale, pivotY)
+        updateEditBar()
+        launcher.widgets.showSheet()
+    }
+
+    override fun exitEditMode() {
+        if (!editing) return
+        editing = false
+        cardMenu?.dismiss()
+        home.setEditMode(false)
+        home.workspace.setEditMode(false, !config.disableAnimations, 1f, home.workspace.scalePivotY)
+        if (launcher.widgets.isSheetShowing) launcher.widgets.hideSheet()
+    }
+
+    override fun onBackPressed(): Boolean {
+        if (resizeFrame != null) { dismissResize(); return true }
+        if (editing) { exitEditMode(); return true }
+        return false
+    }
+
+    override fun onCardTapped(page: Int) {
+        exitEditMode()
+        home.workspace.snapToPage(page)
+    }
+
+    override fun onCardLongPressed(page: Int, card: View) {
+        val menu = PopupMenu(launcher, card)
+        menu.menu.add(0, 1, 0, R.string.home_default_page)
+        menu.menu.add(0, 2, 1, R.string.home_remove_page).isEnabled = pageCount > 1 && !isLocked
+        menu.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> setDefaultPage(page)
+                2 -> removePage(page)
+            }
+            true
+        }
+        menu.show()
+        cardMenu = menu
+    }
+
+    override fun onCardDragStarted() {
+        cardMenu?.dismiss()
+        cardMenu = null
+    }
+
+    override fun onPageMoved(from: Int, to: Int) {
+        if (isLocked) return
+        movePage(from, to)
+    }
+
+    override fun onAddPageTapped() {
+        if (isLocked) return
+        val p = addPage()
+        home.workspace.snapToPage(p)
+    }
+
+    private fun openWallpaperPicker() {
+        val chooser = Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), launcher.getString(R.string.home_choose_wallpaper))
+        runCatching { launcher.startActivity(chooser) }
+    }
+
+    override fun toggleDock() {
+        home.dockHidden = !home.dockHidden
+    }
+
+    // ---- Items ----
+
+    override fun viewFor(itemId: Long): View? = binder.viewFor(itemId)
+
+    override fun startResize(itemId: Long) {
+        val item = layout.get(itemId) ?: return
+        if (item.container != Container.DESKTOP || isLocked) return
+        dismissResize()
+        launcher.popup.dismiss()
+        home.workspace.snapToPage(item.screen, false)
+        val cell = home.workspace.pageAt(item.screen) ?: return
+        val c = config
+        val occ = Placement.desktopOccupancy(layout.items.value, item.screen, c.columns, c.rows, c.subgrid)
+        val frame = ResizeFrame(
+            launcher, cell, occ, item.id, Placement.rectOf(item), prefs[Prefs.HOME_WIDGET_OVERLAP],
+            onChange = { r ->
+                layout.get(itemId)?.let {
+                    layout.update(it.copy(cellX = r.cellX, cellY = r.cellY, subX = r.subX, subY = r.subY, spanX = r.spanX, spanY = r.spanY))
+                }
+            },
+            onDone = { dismissResize() },
+        )
+        launcher.overlayLayer.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        resizeFrame = frame
+    }
+
+    private fun dismissResize() {
+        resizeFrame?.let { launcher.overlayLayer.removeView(it) }
+        resizeFrame = null
+    }
+
+    override fun findPlacement(spanX: Int, spanY: Int): LayoutItem? {
+        if (isLocked) return null
+        val c = config
+        val f = Placement.findOnDesktop(layout.items.value, pageCount, currentPage, c.columns, c.rows, c.subgrid, spanX, spanY)
+        if (f.addsPage) addPage()
+        return LayoutItem(
+            type = ItemType.APP, container = Container.DESKTOP, screen = f.screen,
+            cellX = f.rect.cellX, cellY = f.rect.cellY, subX = f.rect.subX, subY = f.rect.subY,
+            spanX = f.rect.spanX, spanY = f.rect.spanY,
+        )
+    }
+
+    // ---- Package changes ----
+
+    private suspend fun onPackageChange(change: AppRepository.Change) {
+        when (change) {
+            is AppRepository.Change.Added -> {
+                if (!prefs[Prefs.HOME_ADD_NEW_APPS]) return
+                val apps = withTimeoutOrNull(5000) {
+                    app.apps.apps.first { list -> list.any { it.packageName == change.packageName && it.user == change.user } }
+                } ?: return
+                for (a in apps.filter { it.packageName == change.packageName && it.user == change.user }) {
+                    if (layout.items.value.any { it.type == ItemType.APP && it.appKey == a.key }) continue
+                    val p = findPlacement(1, 1) ?: return
+                    layout.add(p.copy(type = ItemType.APP, appKey = a.key))
+                }
+            }
+            is AppRepository.Change.Removed -> {
+                withTimeoutOrNull(5000) {
+                    app.apps.apps.first { list -> list.none { it.packageName == change.packageName && it.user == change.user } }
+                }
+                // Still listed after the reload: it was replaced (update), not uninstalled.
+                if (app.apps.apps.value.any { it.packageName == change.packageName && it.user == change.user }) return
+                val serial = app.apps.serialFor(change.user)
+                val gone = layout.items.value.filter {
+                    it.appKey?.component?.packageName == change.packageName && it.appKey?.userSerial == serial &&
+                        it.type != ItemType.FOLDER
+                }
+                for (it in gone) {
+                    if (it.type == ItemType.WIDGET) launcher.widgets.deleteWidget(it)
+                    if (layout.get(it.id) != null) layout.remove(it.id)
+                }
+            }
+            is AppRepository.Change.Updated -> app.icons.invalidate(change.packageName)
+        }
+    }
 }

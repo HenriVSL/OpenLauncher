@@ -1,0 +1,325 @@
+package org.openlauncher.home
+
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.WindowInsets
+import org.openlauncher.actions.Gesture
+import org.openlauncher.data.SearchBarPlacement
+import org.openlauncher.model.LayoutItem
+import org.openlauncher.ui.SearchBarView
+import kotlin.math.abs
+
+/**
+ * Root of the home layer: workspace, page indicator, dock (+ background), desktop search bar,
+ * shadows and the edit mode bar. Lays them out edge to edge from window insets and detects
+ * gestures on empty desktop space (feeding [GestureClassifier]).
+ */
+class HomeView(context: Context) : ViewGroup(context) {
+
+    interface Callbacks {
+        fun onGesture(gesture: Gesture)
+        /** A vertical swipe that started on an item; return true when the item handled it. */
+        fun onItemSwipe(item: LayoutItem, up: Boolean): Boolean
+        fun onEmptyLongPress()
+        val gesturesEnabled: Boolean
+    }
+
+    var callbacks: Callbacks? = null
+    private val dp = resources.displayMetrics.density
+
+    val workspace = Workspace(context)
+    val indicator = PageIndicatorView(context)
+    val dock = PagedView(context)
+    val dockBackground = View(context)
+    val searchBar = SearchBarView(context)
+    private val shadowTop = View(context)
+    private val shadowBottom = View(context)
+    val editBar = EditModeBar(context)
+
+    var config: HomeConfig? = null
+        set(value) { field = value; applyConfig(); requestLayout() }
+
+    /** Dock hidden by the toggle-dock action (or by default in overlay mode). */
+    var dockHidden = false
+        set(value) { field = value; requestLayout() }
+
+    var editMode = false
+        private set
+
+    // Insets
+    var insetTop = 0; private set
+    var insetBottom = 0; private set
+    private var insetLeft = 0
+    private var insetRight = 0
+
+    init {
+        clipChildren = false
+        addView(shadowTop)
+        addView(shadowBottom)
+        addView(workspace)
+        addView(dockBackground)
+        addView(dock)
+        addView(indicator)
+        addView(searchBar)
+        addView(editBar)
+        editBar.visibility = GONE
+        shadowTop.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x50000000, 0x00000000))
+        shadowBottom.background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x50000000, 0x00000000))
+        searchBar.setOnTouchListener { _, ev -> if (ev.actionMasked == MotionEvent.ACTION_DOWN) touchedSomething = true; false }
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val bars = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+        } else {
+            @Suppress("DEPRECATION")
+            intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+        }
+        insetLeft = bars[0]; insetTop = bars[1]; insetRight = bars[2]; insetBottom = bars[3]
+        requestLayout()
+        return insets
+    }
+
+    private fun applyConfig() {
+        val c = config ?: return
+        val showShadow = c.showShadow
+        shadowTop.visibility = if (showShadow) VISIBLE else GONE
+        shadowBottom.visibility = if (showShadow) VISIBLE else GONE
+        indicator.style = c.indicator
+        searchBar.cornerRadiusDp = c.searchRadius
+        dockBackground.background = GradientDrawable().apply {
+            setColor(c.dockBgColor)
+            val r = c.dockRadii.map { it * dp }
+            cornerRadii = floatArrayOf(r[0], r[0], r[1], r[1], r[2], r[2], r[3], r[3])
+        }
+    }
+
+    val searchBarInDock: Boolean
+        get() = config?.searchPlacement == SearchBarPlacement.DOCK_ABOVE || config?.searchPlacement == SearchBarPlacement.DOCK_BELOW
+    val searchBarPersistent: Boolean get() = config?.searchPlacement == SearchBarPlacement.PERSISTENT
+
+    /** Height of one dock row. */
+    fun dockRowHeight(c: HomeConfig): Int {
+        val icon = 48 * dp * c.effectiveDockIconSize / 100
+        val label = if (c.dockLabels) 20 * dp else 0f
+        val pad = HomeConfig.paddingDp(c.dockPaddingV, 16) * dp
+        return (icon + label + pad + 8 * dp).toInt()
+    }
+
+    private val dockVisible: Boolean get() = config?.dockEnabled == true && !dockHidden
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(w, h)
+        layoutChildren(w, h, measureOnly = true)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        layoutChildren(r - l, b - t, measureOnly = false)
+    }
+
+    /** Workspace bounds (in this view) at the last layout, used to place edit mode cards. */
+    var workspaceTop = 0; private set
+    var workspaceBottom = 0; private set
+
+    private fun place(v: View, l: Int, t: Int, r: Int, b: Int, measureOnly: Boolean) {
+        val w = (r - l).coerceAtLeast(0)
+        val h = (b - t).coerceAtLeast(0)
+        if (measureOnly) {
+            v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        } else {
+            v.layout(l, t, l + w, t + h)
+        }
+    }
+
+    private fun layoutChildren(w: Int, h: Int, measureOnly: Boolean) {
+        val c = config ?: return
+        val left = insetLeft
+        val right = w - insetRight
+        var bottom = h - insetBottom
+        val searchH = (64 * dp).toInt()
+        val barSide = (16 * dp).toInt()
+        val indicatorH = (if (c.indicator == org.openlauncher.data.PageIndicatorStyle.NONE) 8 else 20) * dp
+
+        // Bottom stack: [search below] [dock] [search above] [indicator]
+        val searchShown = searchBarInDock || searchBarPersistent
+        searchBar.visibility = if (searchShown && !editMode) VISIBLE else GONE
+        if (c.searchPlacement == SearchBarPlacement.DOCK_BELOW) {
+            place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
+            bottom -= searchH
+        }
+        val dockH = if (c.dockEnabled) dockRowHeight(c) else 0
+        val dockTop = bottom - dockH
+        val dockPadH = HomeConfig.paddingDp(c.dockPaddingH, 8) * dp
+        place(dock, left, dockTop, right, bottom, measureOnly)
+        if (!measureOnly) {
+            dock.visibility = if (dockVisible && !editMode) VISIBLE else GONE
+            dock.pages().forEach { it.setPadding(dockPadH.toInt(), 0, dockPadH.toInt(), 0) }
+        }
+        // Dock background panel, inset by the configured padding percentage.
+        val bgInset = (w * c.dockBgPaddingPct / 100f / 2f).toInt()
+        val bgBottom = if (c.dockBgBehindNav) h else bottom
+        place(dockBackground, left + bgInset, dockTop, right - bgInset, bgBottom, measureOnly)
+        dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
+        if (!c.dockOverlay || dockVisible) {
+            if (!c.dockOverlay) bottom = dockTop
+        }
+        if (c.searchPlacement == SearchBarPlacement.DOCK_ABOVE) {
+            place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
+            bottom -= searchH
+        }
+        place(indicator, left, (bottom - indicatorH).toInt(), right, bottom, measureOnly)
+        indicator.visibility = if (editMode) INVISIBLE else VISIBLE
+        bottom -= indicatorH.toInt()
+        if (c.dockOverlay && dockVisible) bottom = minOf(bottom, dockTop)
+
+        var top = insetTop
+        if (c.searchPlacement == SearchBarPlacement.PERSISTENT) {
+            place(searchBar, left + barSide, top + (8 * dp).toInt(), right - barSide, top + searchH - (8 * dp).toInt(), measureOnly)
+            top += searchH
+        }
+        workspaceTop = top
+        workspaceBottom = bottom
+        place(workspace, left, top, right, bottom, measureOnly)
+        if (!measureOnly) {
+            val ph = (HomeConfig.paddingDp(c.paddingH, 8) * dp).toInt()
+            val pv = (HomeConfig.paddingDp(c.paddingV, 8) * dp).toInt()
+            workspace.pages.forEach { it.setPadding(ph, pv, ph, pv) }
+        }
+
+        place(shadowTop, 0, 0, w, insetTop + (56 * dp).toInt(), measureOnly)
+        place(shadowBottom, 0, h - insetBottom - (120 * dp).toInt(), w, h, measureOnly)
+        place(editBar, left, insetTop, right, insetTop + (64 * dp).toInt(), measureOnly)
+    }
+
+    fun setEditMode(on: Boolean) {
+        editMode = on
+        editBar.visibility = if (on) VISIBLE else GONE
+        requestLayout()
+    }
+
+    // ---- Gesture detection on empty space ----
+
+    private val vc = ViewConfiguration.get(context)
+    private val slop = vc.scaledTouchSlop
+    val classifier = GestureClassifier(
+        GestureClassifier.Config(
+            touchSlop = slop.toFloat(),
+            swipeDistance = 64 * dp,
+            flingVelocity = vc.scaledMinimumFlingVelocity * 4f,
+            doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong(),
+            doubleTapSlop = vc.scaledDoubleTapSlop.toFloat(),
+            twoFingerSwipeDistance = 80 * dp,
+        )
+    )
+
+    /** Item view under the finger for the current touch, set by item views on ACTION_DOWN. */
+    var touchedItem: LayoutItem? = null
+    /** True when the touch started on a widget or the search bar (not empty space). */
+    var touchedSomething = false
+    var touchedWidget = false
+    /** Set when a long-press on an item fired; suppresses gestures until the next DOWN. */
+    var suppressGestures = false
+
+    private var intercepting = false
+    private var downX = 0f
+    private var downY = 0f
+    private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+    private val emptyLongPress = Runnable {
+        if (touchedItem == null && !touchedSomething && !suppressGestures && callbacks?.gesturesEnabled == true && !workspace.isScrolling) {
+            suppressGestures = true
+            classifier.cancel()
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            callbacks?.onEmptyLongPress()
+        }
+    }
+
+    private val onEmpty: Boolean get() = touchedItem == null && !touchedSomething
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (editMode || callbacks?.gesturesEnabled != true) {
+            removeCallbacks(emptyLongPress)
+            return false
+        }
+        observe(ev)
+        return intercepting
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (editMode || callbacks?.gesturesEnabled != true) return false
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Nobody below took the DOWN (it was already observed while intercepting): the rest
+            // of the stream comes straight here, so own it.
+            intercepting = true
+            return true
+        }
+        observe(ev)
+        return true
+    }
+
+    private fun observe(ev: MotionEvent) {
+        val t = ev.eventTime
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                intercepting = false
+                suppressGestures = false
+                touchedItem = null
+                touchedSomething = false
+                touchedWidget = false
+                downX = ev.x; downY = ev.y
+                // Children have not seen the DOWN yet; whether it hit an item is decided later.
+                classifier.down(t, ev.getPointerId(0), ev.x, ev.y, tappable = true)
+                postDelayed(emptyLongPress, longPressTimeout)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                removeCallbacks(emptyLongPress)
+                val i = ev.actionIndex
+                classifier.pointerDown(t, ev.getPointerId(i), ev.getX(i), ev.getY(i))
+                if (!suppressGestures) intercepting = true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                for (i in 0 until ev.pointerCount) classifier.move(t, ev.getPointerId(i), ev.getX(i), ev.getY(i))
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (abs(dx) > slop || abs(dy) > slop) removeCallbacks(emptyLongPress)
+                if (!intercepting && !suppressGestures && ev.pointerCount == 1 && abs(dy) > slop &&
+                    abs(dy) > abs(dx) && !touchedWidget && !workspace.isScrolling
+                ) {
+                    intercepting = true
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> classifier.pointerUp(t, ev.getPointerId(ev.actionIndex))
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(emptyLongPress)
+                if (suppressGestures) { classifier.cancel(); intercepting = false; return }
+                val item = touchedItem
+                val g = if (onEmpty || intercepting) classifier.up(t) else { classifier.cancel(); null }
+                val wasIntercepting = intercepting
+                intercepting = false
+                if (g == null) return
+                // Horizontal swipes are the workspace's (it reports edge swipes itself).
+                if (g == Gesture.SWIPE_LEFT || g == Gesture.SWIPE_RIGHT) return
+                if (g == Gesture.DOUBLE_TAP && !onEmpty) return
+                if (!wasIntercepting && g != Gesture.DOUBLE_TAP) return
+                if (item != null && (g == Gesture.SWIPE_UP || g == Gesture.SWIPE_DOWN)) {
+                    if (callbacks?.onItemSwipe(item, g == Gesture.SWIPE_UP) == true) return
+                }
+                callbacks?.onGesture(g)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(emptyLongPress)
+                classifier.cancel()
+                intercepting = false
+            }
+        }
+    }
+}
+
+/** Child pages of a PagedView that are grid pages. */
+fun PagedView.pages(): List<CellLayout> = (0 until childCount).mapNotNull { getChildAt(it) as? CellLayout }

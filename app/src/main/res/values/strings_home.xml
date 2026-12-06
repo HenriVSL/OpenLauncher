@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_wallpapers">Wallpapers</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_default_page">Default page</string>
+    <string name="home_remove_page">Remove</string>
+    <string name="home_add_page">Add page</string>
+    <string name="home_item_removed">Item removed</string>
+    <string name="home_page_removed">Page removed</string>
+    <string name="home_undo">Undo</string>
+    <string name="home_drop_remove">Remove</string>
+    <string name="home_drop_uninstall">Uninstall</string>
+    <string name="home_drop_app_info">App info</string>
+    <string name="home_layout_locked">Home screen layout is locked</string>
+    <string name="home_no_room">No room on the home screen</string>
+    <string name="home_choose_wallpaper">Choose wallpaper</string>
+</resources>
