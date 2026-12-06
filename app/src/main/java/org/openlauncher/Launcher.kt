@@ -2,6 +2,7 @@ package org.openlauncher
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -11,6 +12,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import org.openlauncher.actions.ActionControllerImpl
 import org.openlauncher.actions.Gesture
+import org.openlauncher.data.Prefs
+import org.openlauncher.data.get
 import org.openlauncher.drawer.DrawerControllerImpl
 import org.openlauncher.folder.FolderControllerImpl
 import org.openlauncher.home.HomeControllerImpl
@@ -56,6 +59,7 @@ class Launcher : AppCompatActivity() {
     private var nextRequestCode = 1000
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        applyOrientation()
         if (::home.isInitialized) {
             home.reloadSettings()
             drawer.reloadSettings()
@@ -65,6 +69,7 @@ class Launcher : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        applyOrientation()
 
         root = FrameLayout(this)
         homeLayer = layer()
@@ -91,6 +96,12 @@ class Launcher : AppCompatActivity() {
                 closeTopSurface()
             }
         })
+    }
+
+    /** Look & feel → Allow home screen rotation. */
+    private fun applyOrientation() {
+        val want = if (app.prefs[Prefs.LF_ALLOW_ROTATION]) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
+        if (requestedOrientation != want) requestedOrientation = want
     }
 
     override fun onDestroy() {

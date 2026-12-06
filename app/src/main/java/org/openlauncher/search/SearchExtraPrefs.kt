@@ -18,8 +18,6 @@ object SearchExtraPrefs {
     val CUSTOM_PROVIDERS = StringPref("search_custom_providers", "")
     /** Past provider searches for "Make shortcuts from my recent searches", see [RecentSearches]. */
     val RECENT_SEARCHES = StringPref("search_recent_searches", "")
-    /** True once the Contacts permission prompt has been shown from the search window. */
-    val CONTACTS_ASKED = BoolPref("search_contacts_asked", false)
 
     fun customProviders(sp: SharedPreferences): List<SearchProvider> = SearchProviders.decodeCustom(sp[CUSTOM_PROVIDERS])
 

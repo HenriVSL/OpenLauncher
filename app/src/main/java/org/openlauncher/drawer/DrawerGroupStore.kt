@@ -68,7 +68,8 @@ class DrawerGroupStore private constructor(context: Context) {
         save()
     }
 
-    private fun load() {
+    /** Re-reads the file (after a backup restore or reset rewrote it). */
+    fun load() {
         val raw = sp.getString(KEY, null) ?: return
         runCatching {
             val o = JSONObject(raw)

@@ -438,12 +438,9 @@ internal class SearchWindow(
         if (!showContacts) return
         if (!ContactsSource.hasPermission(launcher)) {
             sContacts.removeAllViews()
-            if (!prefs[SearchExtraPrefs.CONTACTS_ASKED]) {
-                prefs.set(SearchExtraPrefs.CONTACTS_ASKED, true)
-                controller.requestContactsPermission()
-            } else if (q.trim().length >= 2) {
-                renderContactsPermissionRow()
-            }
+            // Never prompt while typing: the system dialog steals focus and eats keystrokes. The
+            // inline row's Allow button (or the settings switch) asks for the permission.
+            if (q.trim().length >= 2) renderContactsPermissionRow()
             return
         }
         contactsJob = scope.launch {

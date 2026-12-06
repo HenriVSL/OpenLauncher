@@ -10,7 +10,7 @@ import org.openlauncher.model.AppKey
 /** Human-readable labels for stored action values (gesture rows, edit dialogs). */
 object ActionLabels {
 
-    private const val LABEL_FILE = "openlauncher_action_labels"
+    const val LABEL_FILE = "openlauncher_action_labels"
 
     fun labelRes(action: LauncherAction): Int = when (action) {
         LauncherAction.NONE -> R.string.actions_none

@@ -140,6 +140,7 @@ class BackupUi(private val activity: AppCompatActivity) {
 
     private fun previewSettings(text: String) {
         val incoming = try { SettingsSerializer.fromJson(text) } catch (e: BackupFormatException) { return error(R.string.settings_import_bad_file) }
+        val incomingFiles = runCatching { SettingsSerializer.filesFromJson(text) }.getOrDefault(emptyMap())
         val diff = ImportPreview.settingsDiff(manager.settingsMap(), incoming)
         val msg = buildString {
             append(activity.getString(R.string.settings_import_settings_summary, diff.changed.size, diff.added.size, diff.unchanged))
@@ -151,9 +152,10 @@ class BackupUi(private val activity: AppCompatActivity) {
             }
         }
         val b = MaterialAlertDialogBuilder(activity).setTitle(R.string.settings_import_preview_title).setMessage(msg.trim())
-        if (diff.isEmpty) b.setPositiveButton(android.R.string.ok, null)
+        if (diff.isEmpty && incomingFiles.isEmpty()) b.setPositiveButton(android.R.string.ok, null)
         else b.setPositiveButton(R.string.settings_import_apply) { _, _ ->
             manager.applySettings(incoming, clearFirst = false)
+            manager.applyExtraFiles(incomingFiles, clearFirst = false)
             Toast.makeText(activity, R.string.settings_import_done, Toast.LENGTH_SHORT).show()
         }.setNegativeButton(android.R.string.cancel, null)
         b.show()

@@ -103,18 +103,23 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
                 bind(items, apps)
             }
         }
-        scope.launch {
-            val apps = app.apps.apps.first { it.isNotEmpty() }
-            if (layout.isEmpty) {
-                DefaultLayoutLoader(launcher).load(layout, apps, config.dockIcons, config.columns, config.rows)
-            }
-        }
+        loadDefaultLayoutIfEmpty()
         scope.launch { app.apps.changes.collect { onPackageChange(it) } }
         // Icon pack, shape or per-package icon changes: reload icons in place.
         scope.launch {
             app.icons.version.drop(1).collect {
                 binder.invalidateIcons()
                 bind(layout.items.value, app.apps.apps.value)
+            }
+        }
+    }
+
+    /** First run, and after Reset to default or a restore that left no items. */
+    private fun loadDefaultLayoutIfEmpty() {
+        scope.launch {
+            val apps = app.apps.apps.first { it.isNotEmpty() }
+            if (layout.isEmpty) {
+                DefaultLayoutLoader(launcher).load(layout, apps, config.dockIcons, config.columns, config.rows)
             }
         }
     }
@@ -179,6 +184,10 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         }
         restyleSearchBars()
         updateEditBar()
+        if (prefs[Prefs.HOME_NEEDS_DEFAULT_LAYOUT]) {
+            prefs.set(Prefs.HOME_NEEDS_DEFAULT_LAYOUT, false)
+            loadDefaultLayoutIfEmpty()
+        }
     }
 
     /** Search bar settings (radius, right-hand icon) on home's bar and every search widget. */

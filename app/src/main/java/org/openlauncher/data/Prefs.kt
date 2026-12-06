@@ -179,6 +179,8 @@ object Prefs {
     val ICON_SHADOW = BoolPref("icon_shadow", true)
     val ICON_LEGACY_71 = BoolPref("icon_legacy_71", false)
     val LF_ALLOW_ROTATION = BoolPref("lf_allow_rotation", false)
+    /** Set by Reset to default / restore when the layout ended up empty; home then lays out defaults. */
+    val HOME_NEEDS_DEFAULT_LAYOUT = BoolPref("home_needs_default_layout", false)
     val LF_APP_ANIMATION = enumPref("lf_app_animation", AppAnimation.SYSTEM)
     val LF_DROP_TARGETS = BoolPref("lf_drop_targets", false)
     val LF_UNDO_BAR = BoolPref("lf_undo_bar", true)

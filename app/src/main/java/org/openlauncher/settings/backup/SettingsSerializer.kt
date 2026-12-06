@@ -14,8 +14,30 @@ object SettingsSerializer {
     const val FORMAT = "openlauncher.settings"
     const val VERSION = 1
 
-    fun toJson(entries: Map<String, Any?>, format: String = FORMAT): String =
-        Json.stringify(linkedMapOf("format" to format, "version" to VERSION, "entries" to encodeEntries(entries)))
+    /**
+     * [files]: other SharedPreferences files of the launcher (drawer groups, icon overrides...),
+     * by file name, written under "files" so older readers simply ignore them.
+     */
+    fun toJson(entries: Map<String, Any?>, format: String = FORMAT, files: Map<String, Map<String, Any?>> = emptyMap()): String {
+        val root = linkedMapOf<String, Any?>("format" to format, "version" to VERSION, "entries" to encodeEntries(entries))
+        if (files.isNotEmpty()) root["files"] = files.keys.sorted().associateWithTo(LinkedHashMap()) { encodeEntries(files.getValue(it)) }
+        return Json.stringify(root)
+    }
+
+    /** The extra preference files of a settings export (empty for files written without them). */
+    fun filesFromJson(json: String, format: String = FORMAT): Map<String, Map<String, Any?>> {
+        val root = try { Json.parse(json) } catch (e: Json.ParseException) { throw BackupFormatException("Not JSON", e) }
+            .asMap("Settings file")
+        if (root["format"] != format) throw BackupFormatException("Not a settings file")
+        val files = root["files"] as? Map<*, *> ?: return emptyMap()
+        val out = LinkedHashMap<String, Map<String, Any?>>()
+        for ((name, entries) in files) {
+            if (name !is String || entries !is Map<*, *>) continue
+            @Suppress("UNCHECKED_CAST")
+            out[name] = decodeEntries(entries as Map<String, Any?>)
+        }
+        return out
+    }
 
     /** Parses a settings export; throws [BackupFormatException] on anything else. */
     fun fromJson(json: String, format: String = FORMAT): Map<String, Any?> {

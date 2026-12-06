@@ -27,6 +27,11 @@ class IconOverrides(context: Context) {
         _version.value++
     }
 
+    /** Tells observers the file was rewritten underneath (backup restore, reset). */
+    fun reloaded() {
+        _version.value++
+    }
+
     companion object {
         const val FILE = "openlauncher_icons"
         private const val ICON = "icon:"

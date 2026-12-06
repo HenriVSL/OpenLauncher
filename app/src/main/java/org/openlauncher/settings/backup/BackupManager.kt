@@ -10,6 +10,9 @@ import org.openlauncher.BuildConfig
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.UsageStore
+import org.openlauncher.actions.ActionLabels
+import org.openlauncher.drawer.DrawerGroupStore
+import org.openlauncher.icons.IconOverrides
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
@@ -54,6 +57,27 @@ class BackupManager(context: Context) {
     val shareAuthority get() = "${ctx.packageName}.settings.files"
 
     fun settingsMap(): Map<String, Any?> = app.prefs.all
+
+    private fun extraPrefs(name: String): SharedPreferences = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
+
+    /** The other preference files that hold user customisation, by file name. */
+    fun extraFilesMap(): Map<String, Map<String, Any?>> = EXTRA_PREFS_FILES.associateWith { extraPrefs(it).all }
+
+    /** Writes extra preference files; [clearFirst] also empties files missing from [files]. */
+    fun applyExtraFiles(files: Map<String, Map<String, Any?>>, clearFirst: Boolean) {
+        for (name in EXTRA_PREFS_FILES) {
+            val entries = files[name]
+            if (entries == null && !clearFirst) continue
+            writeTyped(extraPrefs(name), entries.orEmpty(), clearFirst)
+        }
+        reloadExtraStores()
+    }
+
+    private fun reloadExtraStores() {
+        DrawerGroupStore.get(ctx).load()
+        app.icons.overrides.reloaded()
+        app.icons.invalidate()
+    }
     fun currentItems(): List<BackupItem> = app.layout.items.value.map(BackupMapper::toBackup)
 
     fun mainSerial(): Long = app.apps.serialFor(Process.myUserHandle())
@@ -67,7 +91,7 @@ class BackupManager(context: Context) {
 
     // ---- portable ----
 
-    fun exportSettingsJson(): String = SettingsSerializer.toJson(settingsMap())
+    fun exportSettingsJson(): String = SettingsSerializer.toJson(settingsMap(), files = extraFilesMap())
     fun exportLayoutJson(): String = LayoutSerializer.toPortableJson(currentItems(), mainSerial())
 
     /**
@@ -111,7 +135,7 @@ class BackupManager(context: Context) {
     fun buildArchive(): Map<String, ByteArray> {
         val out = LinkedHashMap<String, ByteArray>()
         out[BackupArchive.MANIFEST] = BackupArchive.manifestJson(System.currentTimeMillis(), BuildConfig.VERSION_NAME).encodeToByteArray()
-        out[BackupArchive.SETTINGS] = SettingsSerializer.toJson(settingsMap()).encodeToByteArray()
+        out[BackupArchive.SETTINGS] = SettingsSerializer.toJson(settingsMap(), files = extraFilesMap()).encodeToByteArray()
         out[BackupArchive.LAYOUT] = LayoutSerializer.toFullJson(currentItems()).encodeToByteArray()
         out[BackupArchive.USAGE] = SettingsSerializer.toJson(usagePrefs.all, BackupArchive.USAGE_FORMAT).encodeToByteArray()
         val root = iconsDir
@@ -150,6 +174,7 @@ class BackupManager(context: Context) {
     class Restorable(
         val created: Long,
         val settings: Map<String, Any?>?,
+        val files: Map<String, Map<String, Any?>>,
         val items: List<BackupItem>?,
         val usage: Map<String, Any?>?,
         val icons: Map<String, ByteArray>,
@@ -158,6 +183,7 @@ class BackupManager(context: Context) {
     fun parseArchive(entries: Map<String, ByteArray>): Restorable = Restorable(
         created = BackupArchive.checkManifest(entries),
         settings = entries[BackupArchive.SETTINGS]?.let { SettingsSerializer.fromJson(it.decodeToString()) },
+        files = entries[BackupArchive.SETTINGS]?.let { SettingsSerializer.filesFromJson(it.decodeToString()) }.orEmpty(),
         items = entries[BackupArchive.LAYOUT]?.let { LayoutSerializer.fromFullJson(it.decodeToString()) },
         usage = entries[BackupArchive.USAGE]?.let { SettingsSerializer.fromJson(it.decodeToString(), BackupArchive.USAGE_FORMAT) },
         icons = BackupArchive.iconEntries(entries),
@@ -165,11 +191,15 @@ class BackupManager(context: Context) {
 
     /** Rolls back to [r]. Main thread. */
     fun restore(r: Restorable) {
-        r.settings?.let { applySettings(it, clearFirst = true) }
+        r.settings?.let {
+            applySettings(it, clearFirst = true)
+            applyExtraFiles(r.files, clearFirst = true)
+        }
         r.items?.let {
             app.layout.clear()
             app.layout.restore(it.map(BackupMapper::toLayout))
         }
+        if (app.layout.isEmpty) app.prefs.edit().putBoolean(Prefs.HOME_NEEDS_DEFAULT_LAYOUT.key, true).commit()
         r.usage?.let { writeTyped(usagePrefs, it, clearFirst = true) }
         iconsDir.deleteRecursively()
         for ((rel, bytes) in r.icons) {
@@ -184,10 +214,18 @@ class BackupManager(context: Context) {
     /** Clears all customisation: settings, layout and custom icons. Usage history is kept. Main thread. */
     fun resetToDefault() {
         app.prefs.edit().clear().commit()
+        for (name in EXTRA_PREFS_FILES) extraPrefs(name).edit().clear().commit()
+        reloadExtraStores()
         app.hiddenApps.setAll(emptySet())
         app.layout.clear()
         iconsDir.deleteRecursively()
         app.icons.invalidate()
+        app.prefs.edit().putBoolean(Prefs.HOME_NEEDS_DEFAULT_LAYOUT.key, true).commit()
+    }
+
+    companion object {
+        /** Preference files besides the main settings file that backups and exports carry. */
+        val EXTRA_PREFS_FILES = listOf(DrawerGroupStore.FILE, IconOverrides.FILE, ActionLabels.LABEL_FILE)
     }
 
     private fun writeTyped(sp: SharedPreferences, entries: Map<String, Any?>, clearFirst: Boolean) {

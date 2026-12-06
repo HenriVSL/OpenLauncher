@@ -24,6 +24,18 @@ class SettingsSerializerTest {
         assertTrue(back["drawer_hidden_apps"] is Set<*>)
     }
 
+    @Test fun extraFilesRoundTrip() {
+        val files = mapOf(
+            "openlauncher_drawer_groups" to mapOf<String, Any?>("groups" to "[]"),
+            "openlauncher_icons" to mapOf<String, Any?>("label:a/a.A#0" to "Mail"),
+        )
+        val json = SettingsSerializer.toJson(sample, files = files)
+        assertEquals(sample, SettingsSerializer.fromJson(json))
+        assertEquals(files, SettingsSerializer.filesFromJson(json))
+        // Exports without the block read as no extra files.
+        assertTrue(SettingsSerializer.filesFromJson(SettingsSerializer.toJson(sample)).isEmpty())
+    }
+
     @Test fun skipsNullsAndUnknownTypes() {
         val json = """{"format":"openlauncher.settings","version":1,"entries":{
             "a":{"type":"int","value":1},"b":{"type":"blob","value":"x"},"c":{"type":"int","value":"bad"}}}"""
