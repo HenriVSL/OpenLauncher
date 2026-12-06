@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integrations_title">Integrations</string>
+    <string name="integrations_info">Integrations add searchable shortcuts from other apps. Each is off until you connect it, and indexed data stays on this device.</string>
+    <string name="integrations_calendar">Calendar</string>
+    <string name="integrations_calendar_summary">Search upcoming events of the next 14 days</string>
+    <string name="integrations_calendar_status">%1$d upcoming events, refreshed %2$s</string>
+    <string name="integrations_calendar_denied">Calendar access was not granted</string>
+    <string name="integrations_never">never</string>
+    <string name="integrations_refresh">Refresh</string>
+    <string name="integrations_refresh_summary">Re-read upcoming events from your calendars</string>
+    <string name="integrations_refreshed">%1$d events indexed</string>
+    <string name="integrations_shortcuts">App shortcuts</string>
+    <string name="integrations_app_shortcuts_info">Shortcuts that installed apps publish are always searchable in the search window and shown in long-press menus.</string>
+    <string name="integrations_sesame">Sesame shortcuts</string>
+    <string name="integrations_sesame_summary">Also search shortcuts provided by the Sesame app (best effort)</string>
+    <string name="integrations_sesame_missing">Sesame is not installed</string>
+    <string name="integrations_no_accounts">Account-based services (music, chat, cloud storage, code hosting) are not supported: they would need logins and third-party servers.</string>
+    <string name="integrations_search_section">Integrations</string>
+</resources>

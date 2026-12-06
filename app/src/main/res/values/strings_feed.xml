@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Feed page -->
+    <string name="feed_frequent_apps">Frequently used</string>
+    <string name="feed_suggested_shortcuts">Suggested shortcuts</string>
+    <string name="feed_add_card">Add card</string>
+    <string name="feed_edit_cards">Edit cards</string>
+
+    <!-- Cards -->
+    <string name="feed_cards_title">Cards</string>
+    <string name="feed_card_media">Media controls</string>
+    <string name="feed_card_games">Games</string>
+    <string name="feed_card_photos">Photos</string>
+    <string name="feed_card_screenshots">Screenshots</string>
+    <string name="feed_card_places">Map locations</string>
+    <string name="feed_card_settings">Card settings</string>
+    <string name="feed_media_now_playing_in">Now playing in %1$s</string>
+    <string name="feed_media_play">Play</string>
+    <string name="feed_media_pause">Pause</string>
+    <string name="feed_media_next">Next</string>
+    <string name="feed_media_previous">Previous</string>
+    <string name="feed_media_search">Search</string>
+    <string name="feed_media_share">Share</string>
+    <string name="feed_images_no_access">OpenLauncher needs access to your photos to show them here.</string>
+    <string name="feed_allow_access">Allow access</string>
+    <string name="feed_places_empty">No places yet.</string>
+    <string name="feed_places_add">Add place</string>
+
+    <!-- Cards settings -->
+    <string name="feed_cards_info">Cards appear in the feed, the app drawer or search when their rules match. Rules are a schedule, media playing and app exclusions; nothing is learned.</string>
+    <string name="feed_cards_feed_off">The feed page is off. Cards set to show in the drawer or search still appear there.</string>
+    <string name="feed_cards_empty">No cards. Add one with the button below.</string>
+    <string name="feed_move_up">Move up</string>
+    <string name="feed_move_down">Move down</string>
+    <string name="feed_card_off">Off</string>
+    <string name="feed_where">Where</string>
+    <string name="feed_where_feed">Feed</string>
+    <string name="feed_where_drawer">App drawer</string>
+    <string name="feed_where_search">Search</string>
+    <string name="feed_where_nowhere">Not shown</string>
+    <string name="feed_where_feed_media">Show in feed when media plays</string>
+    <string name="feed_where_drawer_media">Show in drawer when media plays</string>
+    <string name="feed_where_search_media">Show in search when media plays</string>
+    <string name="feed_when">When</string>
+    <string name="feed_when_always">Always</string>
+    <string name="feed_when_media">Only while media plays</string>
+    <string name="feed_when_media_summary">Hide the card when nothing is playing</string>
+    <string name="feed_when_media_short">While media plays</string>
+    <string name="feed_when_media_info">Shown while an app is playing (or has paused) media.</string>
+    <string name="feed_when_schedule">Only at set times</string>
+    <string name="feed_when_schedule_summary">Show the card on chosen days and times</string>
+    <string name="feed_schedule_no_days">No days selected: the card never shows.</string>
+    <string name="feed_schedule_all_day">All day</string>
+    <string name="feed_range_overnight">Runs past midnight into the next day</string>
+    <string name="feed_add_time_range">Add time range</string>
+    <string name="feed_range_start">Start time</string>
+    <string name="feed_range_end">End time</string>
+    <string name="feed_every_day">Every day</string>
+    <string name="feed_weekdays">Weekdays</string>
+    <string name="feed_weekends">Weekends</string>
+    <string name="feed_remove">Remove</string>
+    <string name="feed_disabled_apps">Disabled apps</string>
+    <string name="feed_disabled_apps_none">None</string>
+    <string name="feed_card_options">Card</string>
+    <string name="feed_card_name">Name</string>
+    <string name="feed_card_manage">Manage</string>
+    <string name="feed_card_enabled">Show this card</string>
+    <string name="feed_card_remove">Remove card</string>
+    <string name="feed_card_remove_confirm">Remove the card \"%1$s\"?</string>
+    <string name="feed_games_info">Lists installed apps that declare themselves as games, most used first.</string>
+    <string name="feed_media_access">Notification access</string>
+    <string name="feed_media_access_granted">Granted</string>
+    <string name="feed_media_access_missing">Not granted: the media card stays hidden</string>
+    <string name="feed_media_access_explain">Android shows the playing media only to apps with notification access. Grant OpenLauncher notification access to see the media card; until then it is hidden.</string>
+    <string name="feed_media_compact">Compact view</string>
+    <string name="feed_media_search_button">Search button</string>
+    <string name="feed_media_share_button">Share button</string>
+    <string name="feed_images_access">Photo access</string>
+    <string name="feed_images_access_granted">Allowed</string>
+    <string name="feed_images_access_missing">Not allowed. Tap to allow</string>
+    <string name="feed_images_count">Number of images</string>
+    <string name="feed_places_empty_settings">Add the places you travel to. Tapping one starts navigation in your maps app.</string>
+    <string name="feed_places_edit">Edit place</string>
+    <string name="feed_places_name">Name (e.g. Home)</string>
+    <string name="feed_places_address">Address or latitude,longitude</string>
+    <string name="feed_places_info">Places open as geo: links, handled by any installed maps app. Nothing is sent anywhere by OpenLauncher.</string>
+</resources>
