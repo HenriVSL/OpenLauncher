@@ -169,10 +169,13 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         }
 
         // Whatever view owned this touch stream (icon, drawer list, popup row) must let go.
-        val now = SystemClock.uptimeMillis()
-        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, rawX, rawY, 0)
-        launcher.root.dispatchTouchEvent(cancel)
-        cancel.recycle()
+        // Posted: startDrag may be called from inside that view's own touch dispatch.
+        launcher.root.post {
+            val now = SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, rawX, rawY, 0)
+            launcher.root.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
 
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         onMove(rawX, rawY)
@@ -196,7 +199,7 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         val p = pending
         if (p != null && !isDragging) {
             when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> if (hypot(ev.rawX - p.x, ev.rawY - p.y) > slop * 1.5f) {
+                MotionEvent.ACTION_MOVE -> if (hypot(ev.rawX - p.x, ev.rawY - p.y) > slop) {
                     pending = null
                     begin(DragPayload.Existing(p.item), p.view, ev.rawX, ev.rawY, p.surface)
                     return true

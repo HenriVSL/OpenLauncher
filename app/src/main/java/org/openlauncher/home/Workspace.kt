@@ -75,7 +75,7 @@ class Workspace(context: Context) : PagedView(context) {
                 addCard?.let { removeView(it) }
                 addCard = null
                 pages.forEach { it.cardMode = false }
-                if (currentPage >= pageCount) snapToPage(pageCount - 1, false)
+                if (scrollPos > pageCount - 1) snapToPage(pageCount - 1, false)
             }
         }
         if (!animate || !animationsEnabled) {
@@ -115,6 +115,8 @@ class Workspace(context: Context) : PagedView(context) {
 
     // ---- Edit mode touch ----
 
+    /** Only touches that started in edit mode are handled as card gestures. */
+    private var eTracking = false
     private var eDownX = 0f
     private var eDownY = 0f
     private var eMoved = false
@@ -144,8 +146,10 @@ class Workspace(context: Context) : PagedView(context) {
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         if (!editMode) return super.onTouchEvent(ev)
+        if (ev.actionMasked != MotionEvent.ACTION_DOWN && !eTracking) return true
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                eTracking = true
                 eDownX = ev.x; eDownY = ev.y
                 eMoved = false; eLongPressed = false; cardDragging = false
                 postDelayed(longPress, longPressTimeout)
@@ -171,6 +175,7 @@ class Workspace(context: Context) : PagedView(context) {
                 }
             }
             MotionEvent.ACTION_UP -> {
+                eTracking = false
                 removeCallbacks(longPress)
                 when {
                     cardDragging -> finishCardDrag(ev.x - eDownX)
@@ -180,6 +185,7 @@ class Workspace(context: Context) : PagedView(context) {
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
+                eTracking = false
                 removeCallbacks(longPress)
                 if (cardDragging) finishCardDrag(0f) else super.onTouchEvent(ev)
             }

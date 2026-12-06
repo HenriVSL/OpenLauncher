@@ -53,7 +53,9 @@ open class PagedView(context: Context) : ViewGroup(context) {
     /** Number of real pages; children beyond it (e.g. the edit mode "+" card) never wrap. */
     open val pageCount: Int get() = childCount
 
-    val currentPage: Int get() = PageMath.wrap(scrollPos.roundToInt(), maxOf(childCount, 1)).coerceAtMost(maxOf(childCount - 1, 0))
+    val currentPage: Int
+        get() = if (wrapEnabled) PageMath.wrap(scrollPos.roundToInt(), childCount)
+        else scrollPos.roundToInt().coerceIn(0, maxOf(childCount - 1, 0))
 
     private val vc = ViewConfiguration.get(context)
     protected val touchSlop = vc.scaledTouchSlop

@@ -75,7 +75,10 @@ class HomeView(context: Context) : ViewGroup(context) {
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val bars = if (android.os.Build.VERSION.SDK_INT >= 30) {
-            insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+            // Ignoring visibility keeps the layout stable when the status bar is hidden on home.
+            val b = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+            val c = insets.getInsets(WindowInsets.Type.displayCutout())
+            intArrayOf(maxOf(b.left, c.left), maxOf(b.top, c.top), maxOf(b.right, c.right), maxOf(b.bottom, c.bottom))
         } else {
             @Suppress("DEPRECATION")
             intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
@@ -157,19 +160,16 @@ class HomeView(context: Context) : ViewGroup(context) {
         val dockH = if (c.dockEnabled) dockRowHeight(c) else 0
         val dockTop = bottom - dockH
         val dockPadH = HomeConfig.paddingDp(c.dockPaddingH, 8) * dp
+        dock.pages().forEach { it.setPadding(dockPadH.toInt(), 0, dockPadH.toInt(), 0) }
         place(dock, left, dockTop, right, bottom, measureOnly)
-        if (!measureOnly) {
-            dock.visibility = if (dockVisible && !editMode) VISIBLE else GONE
-            dock.pages().forEach { it.setPadding(dockPadH.toInt(), 0, dockPadH.toInt(), 0) }
-        }
+        if (!measureOnly) dock.visibility = if (dockVisible && !editMode) VISIBLE else GONE
         // Dock background panel, inset by the configured padding percentage.
         val bgInset = (w * c.dockBgPaddingPct / 100f / 2f).toInt()
         val bgBottom = if (c.dockBgBehindNav) h else bottom
         place(dockBackground, left + bgInset, dockTop, right - bgInset, bgBottom, measureOnly)
         dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
-        if (!c.dockOverlay || dockVisible) {
-            if (!c.dockOverlay) bottom = dockTop
-        }
+        // In overlay mode the dock is drawn over the page instead of taking space.
+        if (!c.dockOverlay) bottom = dockTop
         if (c.searchPlacement == SearchBarPlacement.DOCK_ABOVE) {
             place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
             bottom -= searchH
@@ -177,7 +177,6 @@ class HomeView(context: Context) : ViewGroup(context) {
         place(indicator, left, (bottom - indicatorH).toInt(), right, bottom, measureOnly)
         indicator.visibility = if (editMode) INVISIBLE else VISIBLE
         bottom -= indicatorH.toInt()
-        if (c.dockOverlay && dockVisible) bottom = minOf(bottom, dockTop)
 
         var top = insetTop
         if (c.searchPlacement == SearchBarPlacement.PERSISTENT) {
@@ -186,12 +185,10 @@ class HomeView(context: Context) : ViewGroup(context) {
         }
         workspaceTop = top
         workspaceBottom = bottom
+        val ph = (HomeConfig.paddingDp(c.paddingH, 8) * dp).toInt()
+        val pv = (HomeConfig.paddingDp(c.paddingV, 8) * dp).toInt()
+        workspace.pages.forEach { it.setPadding(ph, pv, ph, pv) }
         place(workspace, left, top, right, bottom, measureOnly)
-        if (!measureOnly) {
-            val ph = (HomeConfig.paddingDp(c.paddingH, 8) * dp).toInt()
-            val pv = (HomeConfig.paddingDp(c.paddingV, 8) * dp).toInt()
-            workspace.pages.forEach { it.setPadding(ph, pv, ph, pv) }
-        }
 
         place(shadowTop, 0, 0, w, insetTop + (56 * dp).toInt(), measureOnly)
         place(shadowBottom, 0, h - insetBottom - (120 * dp).toInt(), w, h, measureOnly)

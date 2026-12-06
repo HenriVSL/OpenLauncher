@@ -110,6 +110,11 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
 
     private fun applyConfig() {
         val c = config
+        if (editing) {
+            editing = false
+            home.setEditMode(false)
+            home.workspace.setEditMode(false, false, 1f, 0f)
+        }
         binder.setConfig(c)
         binder.clear()
         home.config = c
@@ -389,6 +394,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
     override fun onItemLongClick(item: LayoutItem, view: View, surface: Surface) {
         if (dragManager.isDragging || editing) return
         home.suppressGestures = true
+        // Keep the workspace from turning the rest of this touch into a page swipe.
+        view.parent?.requestDisallowInterceptTouchEvent(true)
         when (item.type) {
             ItemType.FOLDER -> launcher.popup.showForFolder(item, view)
             ItemType.WIDGET, ItemType.SEARCH_WIDGET -> launcher.popup.showForWidget(item, view)

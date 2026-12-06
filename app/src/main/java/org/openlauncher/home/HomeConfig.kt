@@ -45,6 +45,8 @@ data class HomeConfig(
     val dockInfinite: Boolean,
     val dockOverlay: Boolean,
     val disableAnimations: Boolean,
+    /** Settings owned by other areas that change how icons and folder icons look. */
+    val iconStyle: List<Any>,
 ) {
     val effectiveDockIconSize: Int get() = if (dockIconSize < 0) iconSize else dockIconSize
 
@@ -80,6 +82,13 @@ data class HomeConfig(
             dockInfinite = sp[Prefs.DOCK_INFINITE_SCROLL],
             dockOverlay = sp[Prefs.DOCK_OVERLAY],
             disableAnimations = sp[Prefs.LF_DISABLE_ANIMATIONS],
+            iconStyle = listOf(
+                sp[Prefs.ICON_PACK], sp[Prefs.ICON_SHAPE], sp[Prefs.ICON_RESHAPE_LEGACY], sp[Prefs.ICON_SHADOW],
+                sp[Prefs.ICON_LEGACY_71], sp[Prefs.BADGES_ENABLED], sp[Prefs.BADGES_STYLE], sp[Prefs.BADGES_SIZE],
+                sp[Prefs.FOLDER_ICON_LAYOUT], sp[Prefs.FOLDER_ICON_SHAPE], sp[Prefs.FOLDER_CLIP], sp[Prefs.FOLDER_OUTLINE],
+                sp[Prefs.FOLDER_MATCH_WINDOW], sp[Prefs.STYLE_PALETTE], sp[Prefs.STYLE_SEED_COLOR], sp[Prefs.STYLE_MODE],
+                sp[Prefs.SEARCHBAR_RIGHT_ICON],
+            ),
         )
 
         /** Padding in dp for a step; [auto] is what AUTO resolves to in that context. */
