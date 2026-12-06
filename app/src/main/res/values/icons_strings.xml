@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="icons_pick_title">Choose icon</string>
+    <string name="icons_source_pack">Icon pack</string>
+    <string name="icons_source_apps">App icons</string>
+    <string name="icons_source_gallery">Gallery image</string>
+    <string name="icons_source_reset">Reset to default</string>
+    <string name="icons_no_packs">No icon packs installed</string>
+    <string name="icons_pick_pack">Choose icon pack</string>
+    <string name="icons_search_hint">Search icons</string>
+    <string name="icons_image_failed">Couldn\'t read that image</string>
+</resources>
