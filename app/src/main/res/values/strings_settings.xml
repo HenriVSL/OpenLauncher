@@ -1,0 +1,495 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Root -->
+    <string name="settings_tab_settings">Settings</string>
+    <string name="settings_tab_style">Style</string>
+    <string name="settings_home_screen">Home screen</string>
+    <string name="settings_home_screen_summary">Grid, icons, dock, search bar, scrolling</string>
+    <string name="settings_app_drawer">App drawer</string>
+    <string name="settings_app_drawer_summary">Layout, style, rows, opening, hidden apps</string>
+    <string name="settings_folders">Folders</string>
+    <string name="settings_folders_summary">Window and folder icon appearance</string>
+    <string name="settings_search">Search</string>
+    <string name="settings_search_summary">Search window, providers, search bars</string>
+    <string name="settings_cards">Cards</string>
+    <string name="settings_cards_summary">Card list and card conditions</string>
+    <string name="settings_look_feel">Look &amp; feel</string>
+    <string name="settings_look_feel_summary">Icon style, app animation, popup menu, notification bar</string>
+    <string name="settings_gestures">Gestures &amp; inputs</string>
+    <string name="settings_gestures_summary">Home button and gesture actions</string>
+    <string name="settings_feed">Feed page</string>
+    <string name="settings_feed_summary">Feed page layout and behaviour</string>
+    <string name="settings_integrations">Integrations</string>
+    <string name="settings_integrations_summary">Shortcut sources from other apps</string>
+    <string name="settings_badges">Notification badges</string>
+    <string name="settings_badges_summary">Badge style and size</string>
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="settings_backup_summary">Export, import, backup, reset</string>
+    <string name="settings_default_launcher">Select default launcher</string>
+    <string name="settings_default_launcher_yes">OpenLauncher is your default home app</string>
+    <string name="settings_default_launcher_no">Tap to make OpenLauncher your home app</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_summary">Version %1$s</string>
+    <string name="settings_about_text">OpenLauncher %1$s\n\nAn open-source home-screen launcher. No AI features, no ads, no analytics or tracking. Every setting stays on this device and can be exported, backed up and reset.</string>
+
+    <!-- Common -->
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_auto">Auto</string>
+    <string name="settings_enable">Enable</string>
+    <string name="settings_advanced">Advanced</string>
+    <string name="settings_general">General</string>
+    <string name="settings_label">Label</string>
+    <string name="settings_icon_size">Icon size</string>
+    <string name="settings_match_desktop">Match desktop size</string>
+    <string name="settings_match_desktop_short">Desktop</string>
+    <string name="settings_increase">Increase</string>
+    <string name="settings_decrease">Decrease</string>
+    <string name="settings_rows">Rows</string>
+    <string name="settings_columns">Columns</string>
+    <string name="settings_grid">Grid</string>
+    <string name="settings_grid_value">%1$d × %2$d</string>
+    <string name="settings_padding">Padding</string>
+    <string name="settings_padding_value">%1$s × %2$s</string>
+    <string name="settings_horizontal">Horizontal</string>
+    <string name="settings_vertical">Vertical</string>
+    <string name="settings_label_value">%1$s: %2$s</string>
+    <string name="settings_mode">Mode</string>
+    <string name="settings_shadow">Shadow</string>
+    <string name="settings_corner_radius">Corner radius</string>
+    <string name="settings_colors">Colors</string>
+    <string name="settings_color">Color</string>
+    <string name="settings_transparency">Transparency</string>
+    <string name="settings_auto_close">Automatically close</string>
+    <string name="settings_remember_position">Remember position</string>
+    <string name="settings_infinite_scroll">Infinite scroll</string>
+    <string name="settings_show_keyboard">Show keyboard</string>
+    <string name="settings_transition_animation">Transition animation</string>
+    <string name="settings_search_bar_placement">Search bar placement</string>
+    <string name="settings_frequent_apps">Frequently used apps</string>
+    <string name="settings_frequent_apps_summary">Ranked by a local launch counter; no prediction</string>
+    <string name="settings_frequent_shortcuts">Frequently used shortcuts</string>
+    <string name="settings_reset">Reset</string>
+    <string name="settings_restart">Restart</string>
+    <string name="settings_tab_home">Home</string>
+    <string name="settings_tab_drawer">Drawer</string>
+    <string name="settings_preview_empty">No apps to preview yet</string>
+    <string name="settings_preview_title">Sample title</string>
+    <string name="settings_preview_body">Text on this surface</string>
+    <string name="settings_preview_accent">Accent</string>
+
+    <!-- Home screen -->
+    <string name="settings_desktop_grid">Desktop grid</string>
+    <string name="settings_subgrid">Subgrid positioning</string>
+    <string name="settings_subgrid_summary">Place items on half cells</string>
+    <string name="settings_widget_radius">Widget corner radius</string>
+    <string name="settings_page_indicator">Page indicator</string>
+    <string name="settings_pages_scrolling">Pages and scrolling</string>
+    <string name="settings_wallpaper_scrolling">Wallpaper scrolling</string>
+    <string name="settings_transition_effect">Transition effect</string>
+    <string name="settings_infinite_scroll_summary">Swiping past the last page wraps to the first</string>
+    <string name="settings_default_page_info">Default page: %1$d. Change it in edit mode with the house button above a page.</string>
+    <string name="settings_new_apps">New apps</string>
+    <string name="settings_add_new_apps">Add icons to home screen</string>
+    <string name="settings_add_new_apps_summary">Place newly installed apps on the first free cell</string>
+    <string name="settings_lock_layout">Lock layout</string>
+    <string name="settings_lock_layout_summary">Block every move, add and remove on the desktop</string>
+    <string name="settings_show_shadow">Show shadow</string>
+    <string name="settings_show_shadow_summary">Gradient at the top and bottom edges so system bar icons stay readable</string>
+    <string name="settings_widget_overlap">Widget overlap</string>
+    <string name="settings_widget_overlap_summary">Let a widget be resized over or under other items</string>
+    <string name="settings_overlap_placing">Overlap when placing</string>
+    <string name="settings_overlap_placing_summary">Let any item be dropped on an occupied cell</string>
+    <string name="settings_wallpaper_zoom">Wallpaper zoom effects</string>
+    <string name="settings_wallpaper_zoom_summary">Zoom the wallpaper when entering the drawer, edit mode or an app</string>
+
+    <!-- Dock -->
+    <string name="settings_dock">Dock</string>
+    <string name="settings_dock_background">Dock background</string>
+    <string name="settings_dock_bg_padding">Background padding</string>
+    <string name="settings_radius_tl">Top left radius</string>
+    <string name="settings_radius_tr">Top right radius</string>
+    <string name="settings_radius_bl">Bottom left radius</string>
+    <string name="settings_radius_br">Bottom right radius</string>
+    <string name="settings_dock_behind_nav">Draw behind navigation bar</string>
+    <string name="settings_dock_pages_header">Icons and pages</string>
+    <string name="settings_dock_icons">Dock icons</string>
+    <string name="settings_dock_pages">Dock pages</string>
+    <string name="settings_dock_overlay">Display as overlay</string>
+    <string name="settings_dock_overlay_summary">Draw the dock above the page, for a Toggle dock gesture</string>
+    <string name="settings_dock_auto_close_summary">Hide the dock after launching an app</string>
+    <string name="settings_dock_remember_summary">Keep the current dock page after leaving</string>
+
+    <!-- App drawer -->
+    <string name="settings_drawer_grid">Drawer app grid</string>
+    <string name="settings_drawer_style">App drawer style</string>
+    <string name="settings_tab_bar_placement">Tab bar placement</string>
+    <string name="settings_content_rows">Content</string>
+    <string name="settings_folders_first">Folders first</string>
+    <string name="settings_work_tab">Work apps in their own tab</string>
+    <string name="settings_opening">Opening and navigation</string>
+    <string name="settings_open_drawer">Open app drawer</string>
+    <string name="settings_open_drawer_summary">Swipe up: %1$s</string>
+    <string name="settings_pull_to_search">Pull to search</string>
+    <string name="settings_pull_to_search_summary">Overscroll at the bottom of the drawer to open search</string>
+    <string name="settings_fast_scrollbar">Fast scrollbar</string>
+    <string name="settings_hiding_apps">Hiding apps</string>
+    <string name="settings_hide_apps">Hide apps</string>
+    <plurals name="settings_hidden_count">
+        <item quantity="one">%1$d app hidden</item>
+        <item quantity="other">%1$d apps hidden</item>
+    </plurals>
+    <string name="settings_hide_apps_search">Search apps</string>
+    <string name="settings_hide_apps_info">Checked apps disappear from the drawer and search. They stay installed and can still be launched from gestures.</string>
+    <string name="settings_drawer_auto_close_summary">Close the drawer after launching an app</string>
+    <string name="settings_drawer_remember_summary">Keep the scroll position instead of returning to the top</string>
+
+    <!-- Folders -->
+    <string name="settings_folder_window">Folder window</string>
+    <string name="settings_show_folder_name">Show folder name</string>
+    <string name="settings_scroll_direction">Scroll direction</string>
+    <string name="settings_folder_icon">Folder icon</string>
+    <string name="settings_folder_icon_layout">Icon layout</string>
+    <string name="settings_background_shape">Background shape</string>
+    <string name="settings_folder_clip">Clip to background</string>
+    <string name="settings_folder_outline">Outline</string>
+    <string name="settings_folder_match_window">Match folder window color</string>
+
+    <!-- Search -->
+    <string name="settings_search_window">Search window</string>
+    <string name="settings_apps_one_row">Limit apps to one row</string>
+    <string name="settings_microresults">Microresults</string>
+    <string name="settings_microresults_summary">Calculations, unit conversions and tracking numbers</string>
+    <string name="settings_search_folders">Folders</string>
+    <string name="settings_contact_search">Contact search</string>
+    <string name="settings_contact_search_summary">Searches contacts on this device; needs Contacts permission</string>
+    <string name="settings_contact_card">Contact card view</string>
+    <string name="settings_web_suggestions">Web suggestions</string>
+    <string name="settings_search_providers">Search with</string>
+    <string name="settings_recent_shortcuts">Make shortcuts from my recent searches</string>
+    <string name="settings_private_keyboard">Private keyboard</string>
+    <string name="settings_private_keyboard_summary">Ask the keyboard not to learn from what you type here</string>
+    <string name="settings_search_bars">Search bars</string>
+    <string name="settings_searchbar_desktop">Desktop search bar</string>
+    <string name="settings_searchbar_drawer">Drawer search bar</string>
+    <string name="settings_searchbar_feed">Feed search bar</string>
+    <string name="settings_searchbar_logo">Logo</string>
+    <string name="settings_searchbar_right_icon">Right-hand icon</string>
+    <string name="settings_search_interface">Search interface</string>
+    <string name="settings_providers_info">Drag to reorder. Enabled providers appear in the \"Search with\" row.</string>
+    <string name="settings_providers_add">Add custom</string>
+    <string name="settings_providers_name">Name</string>
+    <string name="settings_providers_url">URL template</string>
+    <string name="settings_providers_url_help" formatted="false">Use %s where the query goes, e.g. https://example.org/search?q=%s</string>
+    <string name="settings_providers_name_missing">Enter a name</string>
+    <string name="settings_providers_url_invalid" formatted="false">Must start with https:// and contain %s</string>
+    <string name="settings_providers_drag">Drag to reorder</string>
+    <string name="settings_providers_delete">Delete</string>
+
+    <!-- Look & feel -->
+    <string name="settings_icon_style">Icon style</string>
+    <string name="settings_icon_theme">Icon theme</string>
+    <string name="settings_icon_theme_system">System</string>
+    <string name="settings_icon_theme_none">No icon packs installed.</string>
+    <string name="settings_icon_shape">Icon shape</string>
+    <string name="settings_icon_corner_radius">Corner radius</string>
+    <string name="settings_reshape_legacy">Reshape legacy icons</string>
+    <string name="settings_reshape_legacy_summary">Wrap non-adaptive icons in the chosen shape</string>
+    <string name="settings_adaptive_anim">Adaptive icon animations</string>
+    <string name="settings_adaptive_anim_summary">Icons wiggle their foreground layer during drag and drop</string>
+    <string name="settings_legacy_71">Android 7.1 icons</string>
+    <string name="settings_legacy_71_summary">Prefer the legacy icon when an app ships both</string>
+    <string name="settings_allow_rotation">Allow home screen rotation</string>
+    <string name="settings_app_animation">App animation</string>
+    <string name="settings_drag_drop">Drag and drop</string>
+    <string name="settings_drop_targets">Drop targets</string>
+    <string name="settings_drop_targets_summary">Zoom out the desktop while dragging and show Remove, Uninstall and App info</string>
+    <string name="settings_undo_bar">Show undo bar</string>
+    <string name="settings_disable_animations">Disable animations</string>
+    <string name="settings_notification_bar">Notification bar</string>
+    <string name="settings_show_status_bar">Show notification bar</string>
+    <string name="settings_transparent_status">Transparent notification bar</string>
+    <string name="settings_transparent_nav">Transparent navigation bar</string>
+    <string name="settings_dark_icons">Dark icons</string>
+
+    <!-- Popup menu -->
+    <string name="settings_popup_menu">Popup menu</string>
+    <string name="settings_popup_sections">Sections</string>
+    <string name="settings_popup_notifications">Notifications in popup menu</string>
+    <string name="settings_popup_shortcuts">App shortcuts</string>
+    <string name="settings_popup_actions">Action items</string>
+    <string name="settings_popup_always">Remove, App info and Edit are always shown.</string>
+    <string name="settings_popup_uninstall">Uninstall</string>
+    <string name="settings_popup_play_store">Play Store</string>
+    <string name="settings_popup_close_app">Close app</string>
+    <string name="settings_popup_relaunch">Relaunch</string>
+    <string name="settings_popup_save_apk">Save APK</string>
+    <string name="settings_popup_hide">Hide</string>
+    <string name="settings_popup_style">Style</string>
+    <string name="settings_popup_card_background">Card background</string>
+    <string name="settings_popup_group_shortcuts">Visually group shortcuts</string>
+
+    <!-- Gestures -->
+    <string name="settings_home_button">Home button</string>
+    <string name="settings_main_page_only">Only on main home page</string>
+    <string name="settings_main_page_only_summary">When not on the default page, the first press returns there</string>
+    <string name="settings_gestures_header">Gestures</string>
+    <string name="settings_haptic_feedback">Haptic feedback on swipe down</string>
+    <string name="settings_gestures_info">Swipe left and right only fire where there is no page to scroll to. Screen lock, Recent apps and Expand quick settings use the OpenLauncher gestures accessibility service.</string>
+
+    <!-- Feed -->
+    <string name="settings_feed_show">Show before first page</string>
+    <string name="settings_feed_show_summary">An optional page left of the first home page</string>
+    <string name="settings_feed_shortcut_rows">Suggested shortcuts rows</string>
+    <string name="settings_feed_theme">Theme</string>
+    <string name="settings_feed_edge_swipe">Edge swipe</string>
+    <string name="settings_feed_edge_swipe_summary">Swipe in from the left edge of any page to show the feed</string>
+
+    <!-- Badges -->
+    <string name="settings_badges_enable_summary">Needs notification access</string>
+    <string name="settings_badges_access">Notification access</string>
+    <string name="settings_badges_access_granted">Granted</string>
+    <string name="settings_badges_access_missing">Not granted: tap to allow OpenLauncher</string>
+    <string name="settings_badges_style">Style</string>
+    <string name="settings_badges_size">Size</string>
+    <string name="settings_badges_in_popup_summary">Show notification content in the long-press popup</string>
+    <string name="settings_badges_test">Test notification badge</string>
+    <string name="settings_badges_test_summary">Posts a notification so a badge appears on the settings icon</string>
+    <string name="settings_badges_test_text">This notification tests badges. Tap to dismiss.</string>
+    <string name="settings_badges_test_channel">Badge test</string>
+
+    <!-- Placeholders -->
+    <string name="settings_cards_placeholder">Cards (media controls, games, photos, screenshots, map locations) are not available yet.</string>
+    <string name="settings_integrations_placeholder">Integrations (Calendar and app-published shortcuts) are not available yet. Account-based services are out of scope.</string>
+    <string name="settings_quick_start">Quick start</string>
+    <string name="settings_quick_start_summary">Re-run first-run setup</string>
+    <string name="settings_quick_start_placeholder">Quick start will offer to import your home layout from the system launcher and popular launchers\' backup files. It is not available yet.</string>
+
+    <!-- Backup & restore -->
+    <string name="settings_backup_portable">Portable files</string>
+    <string name="settings_export_layout">Export home layout</string>
+    <string name="settings_export_layout_summary">Icons, folders and positions; widgets stay on this device</string>
+    <string name="settings_export_settings">Export settings</string>
+    <string name="settings_export_settings_summary">All settings to a portable file</string>
+    <string name="settings_import_preview">Preview portable import</string>
+    <string name="settings_import_preview_summary">See what a layout or settings file changes before applying it</string>
+    <string name="settings_backup_local">Backups</string>
+    <string name="settings_backup_create">Backup</string>
+    <string name="settings_backup_create_summary">Layout, settings and custom icons, saved on this device</string>
+    <string name="settings_backup_share">Share backup</string>
+    <string name="settings_backup_share_summary">Create a backup and send it without saving locally</string>
+    <string name="settings_backup_restore">Restore backup</string>
+    <string name="settings_backup_restore_summary">Roll back to a saved backup or open a backup file</string>
+    <string name="settings_backup_other">Other</string>
+    <string name="settings_reset_title">Reset to default</string>
+    <string name="settings_reset_summary">Clear all customisation</string>
+    <string name="settings_reset_message">This clears every setting, the home layout and custom icons, then restarts OpenLauncher with the default layout. Make a backup first if you may want them back.</string>
+    <string name="settings_reset_confirm">Reset</string>
+    <string name="settings_export_done">Exported</string>
+    <string name="settings_export_failed">Couldn\'t write the file</string>
+    <string name="settings_backup_saved">Backup saved: %1$s</string>
+    <string name="settings_backup_failed">Couldn\'t create the backup</string>
+    <string name="settings_backup_none">No backups on this device yet.</string>
+    <string name="settings_backup_open_file">Open file…</string>
+    <string name="settings_backup_selected_file">the selected file</string>
+    <string name="settings_backup_restore_confirm">Restore %1$s? Your current layout, settings and custom icons are replaced.</string>
+    <string name="settings_backup_restore_button">Restore</string>
+    <string name="settings_backup_bad_file">This is not an OpenLauncher backup, or it is damaged.</string>
+    <string name="settings_backup_restored">Backup restored</string>
+    <string name="settings_backup_restart_message">OpenLauncher restarts to finish restoring.</string>
+    <string name="settings_import_bad_file">This is not an OpenLauncher layout or settings file.</string>
+    <string name="settings_import_preview_title">Import preview</string>
+    <string name="settings_import_settings_summary">Settings file: %1$d changed, %2$d new, %3$d unchanged.</string>
+    <string name="settings_import_layout_summary">Home layout file.\n\nNow: %1$d apps, %2$d folders, %3$d shortcuts.\nAfter import: %4$d apps, %5$d folders, %6$d shortcuts.\n\n%7$d apps added, %8$d removed. %9$d items skipped (app not installed). %10$d widgets kept.</string>
+    <string name="settings_import_apply">Apply</string>
+    <string name="settings_import_done">Imported</string>
+
+    <!-- Style tab -->
+    <string name="settings_palette_header">Theme</string>
+    <string name="settings_palette">Palette</string>
+    <string name="settings_seed_color">Seed color</string>
+    <string name="settings_theme_mode">Mode</string>
+    <string name="settings_schedule_start">Dark from</string>
+    <string name="settings_schedule_end">Light from</string>
+    <string name="settings_surface_settings">Settings</string>
+    <string name="settings_color_surface">Surface</string>
+    <string name="settings_color_text">Text</string>
+    <string name="settings_color_accent">Accent</string>
+    <string name="settings_color_system">System palette</string>
+    <string name="settings_color_custom">Custom color</string>
+    <string name="settings_color_hex">Hex</string>
+    <string name="settings_color_hue">Hue</string>
+    <string name="settings_color_saturation">Saturation</string>
+    <string name="settings_color_brightness">Brightness</string>
+    <string name="settings_color_bad_hex">Use #RRGGBB or #AARRGGBB</string>
+    <string name="settings_colors_info">System palette follows Material You colours from Android.</string>
+    <string name="settings_home_colors_info">Used for home-screen text and the page indicator.</string>
+
+    <!-- Option labels: string-arrays in enum order (data/Prefs.kt, SettingsExtraPrefs.kt) -->
+    <string-array name="settings_search_placement_entries">
+        <item>None</item>
+        <item>Widget</item>
+        <item>Dock (above icons)</item>
+        <item>Dock (below icons)</item>
+        <item>Persistent</item>
+    </string-array>
+    <string-array name="settings_page_indicator_entries">
+        <item>None</item>
+        <item>Circle</item>
+        <item>Dot</item>
+        <item>Line</item>
+    </string-array>
+    <string-array name="settings_wallpaper_scroll_entries">
+        <item>On</item>
+        <item>Off</item>
+        <item>Reverse</item>
+    </string-array>
+    <string-array name="settings_transition_entries">
+        <item>None</item>
+        <item>Simple</item>
+        <item>Cube</item>
+        <item>Card stack</item>
+        <item>Tablet</item>
+        <item>Revolving door</item>
+        <item>Flip</item>
+        <item>Flip vertical</item>
+        <item>In and out</item>
+        <item>Accordion</item>
+        <item>Glass</item>
+        <item>Wipe</item>
+        <item>Zoom fade</item>
+        <item>Throw</item>
+    </string-array>
+    <string-array name="settings_padding_entries">
+        <item>None</item>
+        <item>Small</item>
+        <item>Medium</item>
+        <item>Large</item>
+        <item>Extra large</item>
+        <item>Auto</item>
+    </string-array>
+    <string-array name="settings_drawer_style_entries">
+        <item>Vertical</item>
+        <item>List</item>
+        <item>Horizontal (paged)</item>
+    </string-array>
+    <string-array name="settings_drawer_transition_entries">
+        <item>Zoom</item>
+        <item>Slide up</item>
+        <item>Fade</item>
+    </string-array>
+    <string-array name="settings_bar_placement_entries">
+        <item>None</item>
+        <item>Top</item>
+        <item>Bottom</item>
+    </string-array>
+    <string-array name="settings_search_mode_entries">
+        <item>Window</item>
+        <item>Immersive (full screen)</item>
+    </string-array>
+    <string-array name="settings_web_suggestions_entries">
+        <item>None</item>
+        <item>DuckDuckGo</item>
+        <item>Google</item>
+    </string-array>
+    <string-array name="settings_folder_mode_entries">
+        <item>Window</item>
+        <item>Immersive</item>
+    </string-array>
+    <string-array name="settings_scroll_entries">
+        <item>Horizontal (paged)</item>
+        <item>Vertical</item>
+    </string-array>
+    <string-array name="settings_folder_icon_layout_entries">
+        <item>Grid</item>
+        <item>Radial</item>
+        <item>Fan</item>
+        <item>Line</item>
+        <item>Stack</item>
+    </string-array>
+    <string-array name="settings_icon_shape_entries">
+        <item>Round</item>
+        <item>Rounded square</item>
+        <item>Squircle</item>
+        <item>Flower</item>
+        <item>Custom</item>
+        <item>Platform</item>
+        <item>Adaptive</item>
+    </string-array>
+    <string-array name="settings_app_animation_entries">
+        <item>System</item>
+        <item>Adaptive icon</item>
+        <item>Circle</item>
+        <item>Reveal</item>
+        <item>Slide up</item>
+        <item>Zoom</item>
+        <item>Blink</item>
+        <item>Slide left</item>
+    </string-array>
+    <string-array name="settings_tristate_entries">
+        <item>Auto</item>
+        <item>On</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="settings_palette_entries">
+        <item>System</item>
+        <item>Local wallpaper</item>
+        <item>Custom</item>
+    </string-array>
+    <string-array name="settings_theme_mode_entries">
+        <item>Follow system</item>
+        <item>Light</item>
+        <item>Dark</item>
+        <item>Auto (from wallpaper)</item>
+        <item>Schedule</item>
+    </string-array>
+    <string-array name="settings_badge_style_entries">
+        <item>Dynamic badges</item>
+        <item>Dots</item>
+        <item>Numeric dots</item>
+    </string-array>
+    <string-array name="settings_badge_size_entries">
+        <item>Large</item>
+        <item>Medium</item>
+        <item>Small</item>
+    </string-array>
+    <string-array name="settings_searchbar_right_icon_entries">
+        <item>Voice search</item>
+        <item>Play Store</item>
+        <item>Google app</item>
+        <item>App drawer</item>
+        <item>Date</item>
+        <item>None</item>
+    </string-array>
+    <string-array name="settings_searchbar_logo_entries">
+        <item>Full colour</item>
+        <item>Monochrome</item>
+        <item>None</item>
+    </string-array>
+    <string-array name="settings_search_interface_entries">
+        <item>OpenLauncher search</item>
+        <item>Google app</item>
+    </string-array>
+    <string-array name="settings_feed_transition_entries">
+        <item>Page</item>
+        <item>Fade</item>
+        <item>Slide</item>
+    </string-array>
+    <string-array name="settings_feed_theme_entries">
+        <item>Follow launcher mode</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+    <!-- Same order as SearchProviderList.BUILT_IN -->
+    <string-array name="settings_provider_names">
+        <item>Google</item>
+        <item>Play Store</item>
+        <item>Wikipedia</item>
+        <item>Google Maps</item>
+        <item>Spotify</item>
+        <item>YouTube</item>
+        <item>Google (web)</item>
+        <item>DuckDuckGo</item>
+        <item>YouTube Music</item>
+    </string-array>
+</resources>

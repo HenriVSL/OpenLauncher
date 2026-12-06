@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="actions_row_icon" type="id" />
+    <item name="actions_row_title" type="id" />
+    <item name="actions_row_summary" type="id" />
+</resources>

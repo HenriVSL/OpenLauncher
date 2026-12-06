@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Share backup writes here so nothing is kept in local backups. -->
+    <cache-path name="settings_share" path="settings_share/" />
+    <external-files-path name="settings_backups" path="backups/" />
+</paths>
