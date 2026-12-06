@@ -5,7 +5,7 @@
     <string name="widgets_search_hint">Search</string>
     <string name="widgets_no_results">No widgets found</string>
     <string name="widgets_size_format">%1$d × %2$d</string>
-    <string name="widgets_count_separator">, </string>
+    <string name="widgets_count_separator">", "</string>
     <plurals name="widgets_count_widgets">
         <item quantity="one">%d widget</item>
         <item quantity="other">%d widgets</item>

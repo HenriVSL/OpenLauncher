@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.ColorStateList
 import android.speech.RecognizerIntent
 import android.util.TypedValue
 import android.view.View
@@ -17,6 +18,11 @@ import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.SearchBarRightIcon
 import org.openlauncher.data.get
+import org.openlauncher.settings.SearchBarLogo
+import org.openlauncher.settings.SearchInterface
+import org.openlauncher.settings.SettingsExtraPrefs
+import org.openlauncher.settings.StyleSurface
+import com.google.android.material.color.MaterialColors
 import org.openlauncher.ui.SearchBarView
 import org.openlauncher.util.AppActions
 
@@ -35,9 +41,42 @@ object SearchBarStyler {
 
     fun apply(bar: SearchBarView, launcher: Launcher, openSearchOnClick: Boolean = true) {
         val prefs = launcher.app.prefs
+        val x = SettingsExtraPrefs
+        val surface = StyleSurface.SEARCHBAR_DESKTOP
         bar.cornerRadiusDp = prefs[Prefs.SEARCHBAR_RADIUS]
-        if (openSearchOnClick) bar.setOnClickListener { launcher.search.open() }
+
+        // Colours (Style → Desktop search bar); 0 = keep the system default look.
+        val alpha = (255 * (100 - prefs[x.transparency(surface)].coerceIn(0, 100)) / 100f).toInt()
+        val base = prefs[x.surfaceColor(surface)].takeIf { it != x.SYSTEM_COLOR } ?: DEFAULT_SURFACE
+        val baseAlpha = (base ushr 24) * alpha / 255
+        bar.surfaceColor = (baseAlpha shl 24) or (base and 0xFFFFFF)
+        bar.hint.setTextColor(prefs[x.textColor(surface)].takeIf { it != x.SYSTEM_COLOR } ?: DEFAULT_TEXT)
+        val accent = prefs[x.accentColor(surface)].takeIf { it != x.SYSTEM_COLOR }
+            ?: MaterialColors.getColor(launcher, androidx.appcompat.R.attr.colorPrimary, DEFAULT_ICON)
+        bar.iconColor = DEFAULT_ICON
+        when (prefs[x.SEARCHBAR_DESKTOP_LOGO]) {
+            SearchBarLogo.COLOR -> { bar.logo.visibility = View.VISIBLE; bar.logo.imageTintList = ColorStateList.valueOf(accent) }
+            SearchBarLogo.MONOCHROME -> bar.logo.visibility = View.VISIBLE
+            SearchBarLogo.NONE -> bar.logo.visibility = View.GONE
+        }
+
+        if (openSearchOnClick) {
+            val google = prefs[x.SEARCHBAR_DESKTOP_INTERFACE] == SearchInterface.GOOGLE_APP
+            bar.setOnClickListener { if (!(google && openGoogleSearch(launcher, bar))) launcher.search.open() }
+        }
         applyRightIcon(bar, launcher, prefs[Prefs.SEARCHBAR_RIGHT_ICON])
+    }
+
+    private const val DEFAULT_SURFACE = 0xE6FFFFFF.toInt()
+    private const val DEFAULT_TEXT = 0xFF444746.toInt()
+    private const val DEFAULT_ICON = 0xFF5F6368.toInt()
+
+    /** Search interface → Google app: hands the tap to the Google app's search screen. */
+    private fun openGoogleSearch(launcher: Launcher, source: View): Boolean {
+        val intent = Intent("android.search.action.GLOBAL_SEARCH").setPackage(PKG_GOOGLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.resolveActivity(launcher.packageManager) == null) return false
+        return AppActions.startIntent(launcher, intent, source)
     }
 
     private fun applyRightIcon(bar: SearchBarView, launcher: Launcher, choice: SearchBarRightIcon) {

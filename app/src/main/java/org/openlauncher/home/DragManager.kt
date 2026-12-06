@@ -96,6 +96,10 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         pagesAdded = 0
         launcher.popup.dismiss()
         if (ctrl.isInEditMode) ctrl.exitEditMode()
+        // The drop lands on the desktop, so whatever surface the drag came from must get out of the way.
+        if (launcher.search.isOpen) launcher.search.close()
+        if (launcher.drawer.isOpen) launcher.drawer.close(animate = false)
+        if (launcher.folders.isOpen) launcher.folders.close(animate = false)
         when (p) {
             is DragPayload.Existing -> {
                 val widget = p.item.type == ItemType.WIDGET || p.item.type == ItemType.SEARCH_WIDGET

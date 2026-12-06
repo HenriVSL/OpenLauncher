@@ -133,6 +133,11 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             home.setEditMode(false)
             home.workspace.setEditMode(false, false, 1f, 0f)
         }
+        // A smaller grid would leave items outside it, drawn over the dock or not at all.
+        if (!layout.isEmpty) {
+            val moved = Placement.fitToGrid(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT], c.columns, c.rows, c.subgrid)
+            if (moved.isNotEmpty()) layout.updateAll(moved)
+        }
         binder.setConfig(c)
         binder.clear()
         home.config = c
@@ -221,6 +226,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
                 }.getOrDefault(false)
             } else false
         }
+        // The drawer and search window tint the bars for their own background while open.
+        if (launcher.drawer.isOpen || launcher.search.isOpen) return
         ctl.isAppearanceLightStatusBars = dark
         ctl.isAppearanceLightNavigationBars = dark
     }

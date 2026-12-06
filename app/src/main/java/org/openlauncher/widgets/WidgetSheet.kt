@@ -1,7 +1,6 @@
 package org.openlauncher.widgets
 
 import android.annotation.SuppressLint
-import android.appwidget.AppWidgetHostView
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -443,9 +442,13 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
         val grid = GridMetrics.estimate(ctx)
         val fullW = grid.cellWidthPx * entry.spanX
         val fullH = grid.cellHeightPx * entry.spanY
-        val hv = AppWidgetHostView(ctx)
-        hv.setAppWidget(-1, entry.info)
-        hv.updateAppWidget(RemoteViews(entry.info.provider.packageName, entry.info.previewLayout))
+        val wrap = object : FrameLayout(ctx) {
+            override fun onInterceptTouchEvent(ev: MotionEvent?) = true
+            override fun onTouchEvent(event: MotionEvent?) = false
+        }
+        // Inflate synchronously: AppWidgetHostView would show "Couldn't add widget" for layouts it
+        // can't inflate, while apply() throws and lets us fall back to the static preview image.
+        val hv = RemoteViews(entry.info.provider.packageName, entry.info.previewLayout).apply(ctx, wrap)
         val scale = min(boxW.toFloat() / fullW, boxH.toFloat() / fullH).coerceAtMost(1f)
         hv.pivotX = 0f
         hv.pivotY = 0f
@@ -454,11 +457,7 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
         hv.translationX = (boxW - fullW * scale) / 2f
         hv.translationY = (boxH - fullH * scale) / 2f
         hv.isClickable = false
-        // Block touches into the preview so the long-press goes to the box.
-        val wrap = object : FrameLayout(ctx) {
-            override fun onInterceptTouchEvent(ev: MotionEvent?) = true
-            override fun onTouchEvent(event: MotionEvent?) = false
-        }
+        // The wrapper blocks touches into the preview so the long-press goes to the box.
         wrap.addView(hv, FrameLayout.LayoutParams(fullW, fullH))
         box.addView(wrap, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         true

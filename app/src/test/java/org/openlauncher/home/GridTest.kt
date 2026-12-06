@@ -132,4 +132,38 @@ class GridTest {
         val d = DropPlanner.decide(occ, GridRect(0, 0, 1, 1), false, 9, 1, types::get, false)
         assertTrue(d is DropDecision.Place)
     }
+
+    @Test
+    fun fitToGridMovesItemsThatNoLongerFit() {
+        fun icon(id: Long, x: Int, y: Int, screen: Int = 0) =
+            LayoutItem(id = id, type = ItemType.APP, container = Container.DESKTOP, screen = screen, cellX = x, cellY = y)
+        val items = listOf(
+            icon(1, 0, 0),
+            icon(2, 4, 5), // outside a 4×5 grid in both directions
+            icon(3, 0, 4),
+            LayoutItem(id = 4, type = ItemType.WIDGET, container = Container.DESKTOP, cellX = 2, cellY = 0, spanX = 5, spanY = 2),
+        )
+        val moved = Placement.fitToGrid(items, 1, columns = 4, rows = 5, subgrid = false).associateBy { it.id }
+        assertEquals(setOf(2L, 4L), moved.keys)
+        // Shifted into the last free cell nearest its old spot, same page.
+        assertEquals(0, moved.getValue(2).screen)
+        assertEquals(3 to 4, moved.getValue(2).cellX to moved.getValue(2).cellY)
+        // Widget spans are clamped to the grid; its shifted spot overlaps item 1, so it takes the first free area.
+        val w = moved.getValue(4)
+        assertEquals(4 to 2, w.spanX to w.spanY)
+        assertEquals(0 to 1, w.cellX to w.cellY)
+    }
+
+    @Test
+    fun fitToGridAppendsAPageWhenFull() {
+        val full = (0 until 4).map { i ->
+            LayoutItem(id = i + 1L, type = ItemType.APP, container = Container.DESKTOP, cellX = i % 2, cellY = i / 2)
+        }
+        val extra = LayoutItem(id = 9, type = ItemType.APP, container = Container.DESKTOP, cellX = 3, cellY = 3)
+        val moved = Placement.fitToGrid(full + extra, 1, columns = 2, rows = 2, subgrid = false)
+        assertEquals(1, moved.size)
+        assertEquals(1, moved[0].screen)
+        assertEquals(0 to 0, moved[0].cellX to moved[0].cellY)
+        assertTrue(Placement.fitToGrid(full, 1, 2, 2, false).isEmpty())
+    }
 }

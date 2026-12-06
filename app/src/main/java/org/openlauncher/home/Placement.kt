@@ -51,6 +51,52 @@ object Placement {
         return Found(pageCount, GridRect(0, 0, sx, sy), true)
     }
 
+    /**
+     * After the desktop grid shrank: moves every desktop item that no longer fits back onto the
+     * grid. An item first keeps its page, shifted just enough to fit (spans clamped to the grid);
+     * if that spot is taken it goes to the first free area of its page, then of later pages, then of
+     * new pages appended at the end. Returns only the items that changed.
+     */
+    fun fitToGrid(items: List<LayoutItem>, pageCount: Int, columns: Int, rows: Int, subgrid: Boolean): List<LayoutItem> {
+        val desktop = items.filter { it.container == Container.DESKTOP }
+        val probe = GridOccupancy(columns, rows, subgrid)
+        val (fitting, outside) = desktop.partition { probe.fits(rectOf(it)) }
+        if (outside.isEmpty()) return emptyList()
+        val pages = maxOf(pageCount, (desktop.maxOfOrNull { it.screen } ?: 0) + 1)
+        val occ = HashMap<Int, GridOccupancy>()
+        fun occOf(screen: Int) = occ.getOrPut(screen) {
+            GridOccupancy(columns, rows, subgrid).also { o -> fitting.filter { it.screen == screen }.forEach { o.mark(rectOf(it), it.id) } }
+        }
+        val moved = ArrayList<LayoutItem>()
+        var extraPages = 0
+        for (item in outside.sortedWith(compareBy({ it.screen }, { it.cellY }, { it.cellX }))) {
+            val sx = item.spanX.coerceIn(1, columns)
+            val sy = item.spanY.coerceIn(1, rows)
+            val r = rectOf(item)
+            val shifted = GridRect(
+                r.ux.coerceIn(0, columns * 2 - sx * 2), r.uy.coerceIn(0, rows * 2 - sy * 2), sx, sy,
+            )
+            var screen = item.screen
+            var spot: GridRect? = shifted.takeIf { occOf(screen).isFree(it) } ?: occOf(screen).findFirstFree(sx, sy)
+            if (spot == null) {
+                for (s in item.screen + 1 until pages + extraPages) {
+                    spot = occOf(s).findFirstFree(sx, sy)
+                    if (spot != null) { screen = s; break }
+                }
+            }
+            if (spot == null) {
+                screen = pages + extraPages++
+                spot = GridRect(0, 0, sx, sy)
+            }
+            occOf(screen).mark(spot, item.id)
+            moved += item.copy(
+                screen = screen, cellX = spot.cellX, cellY = spot.cellY, subX = spot.subX, subY = spot.subY,
+                spanX = sx, spanY = sy,
+            )
+        }
+        return moved
+    }
+
     /** True for item types that can be dropped into a folder or combined into one. */
     fun isIconType(t: ItemType) = t == ItemType.APP || t == ItemType.DEEP_SHORTCUT || t == ItemType.INTENT_SHORTCUT
 }
