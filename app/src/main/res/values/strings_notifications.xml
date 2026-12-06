@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_listener_label">OpenLauncher notification badges</string>
+    <string name="notifications_popup_header">Notifications</string>
+    <string name="notifications_test_channel">Test</string>
+    <string name="notifications_test_title">Test notification badge</string>
+    <string name="notifications_test_text">A badge should now show on the Launcher settings icon</string>
+</resources>
