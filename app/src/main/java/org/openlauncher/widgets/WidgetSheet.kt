@@ -471,7 +471,7 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
         }
         // Inflate synchronously: AppWidgetHostView would show "Couldn't add widget" for layouts it
         // can't inflate, while apply() throws and lets us fall back to the static preview image.
-        val hv = RemoteViews(entry.info.provider.packageName, entry.info.previewLayout).apply(ctx, wrap)
+        val hv = RemoteViews(entry.info.provider.packageName, entry.info.previewLayout).apply(RemoteViewsInflationContext.wrap(ctx), wrap)
         val scale = min(boxW.toFloat() / fullW, boxH.toFloat() / fullH).coerceAtMost(1f)
         hv.pivotX = 0f
         hv.pivotY = 0f

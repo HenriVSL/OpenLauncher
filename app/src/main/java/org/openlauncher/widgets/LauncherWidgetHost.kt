@@ -24,11 +24,32 @@ import org.openlauncher.theme.ThemeSurface
 class LauncherWidgetHost(context: Context) : AppWidgetHost(context.applicationContext, HOST_ID) {
 
     override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView =
-        LauncherWidgetHostView(context)
+        LauncherWidgetHostView(RemoteViewsInflationContext.wrap(context))
 
     companion object {
         /** Never change: the system keys every allocated widget id to this host id. */
         const val HOST_ID = 1024
+    }
+}
+
+/**
+ * Context for inflating other apps' RemoteViews. The Launcher is an AppCompatActivity, whose
+ * LayoutInflater carries AppCompat's factory; RemoteViews clones the host view's inflater, so
+ * widget layouts were built from AppCompat views that read OpenLauncher's attribute ids against
+ * the widget app's resources. On a real phone that made LineageOS Clock's Digital clock fail with
+ * Resources.NotFoundException ("Couldn't add widget"). This wrapper keeps the activity as base
+ * (theme, startActivity) but hands out a plain platform inflater.
+ */
+class RemoteViewsInflationContext private constructor(base: Context) : android.content.ContextWrapper(base) {
+    private val inflater: android.view.LayoutInflater by lazy {
+        android.view.LayoutInflater.from(base.applicationContext).cloneInContext(this)
+    }
+
+    override fun getSystemService(name: String): Any? =
+        if (name == LAYOUT_INFLATER_SERVICE) inflater else super.getSystemService(name)
+
+    companion object {
+        fun wrap(context: Context): Context = context as? RemoteViewsInflationContext ?: RemoteViewsInflationContext(context)
     }
 }
 
