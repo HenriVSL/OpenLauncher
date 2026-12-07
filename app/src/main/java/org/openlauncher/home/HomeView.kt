@@ -9,6 +9,8 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import org.openlauncher.actions.Gesture
+import org.openlauncher.data.PageIndicatorStyle
+import org.openlauncher.data.PaddingStep
 import org.openlauncher.data.SearchBarPlacement
 import org.openlauncher.model.LayoutItem
 import org.openlauncher.ui.SearchBarView
@@ -41,6 +43,13 @@ class HomeView(context: Context) : ViewGroup(context) {
     private val shadowBottom = View(context)
     val editBar = EditModeBar(context)
 
+    /**
+     * Zero-height marker at the top of whatever covers the bottom of the screen (dock, search bar,
+     * page indicator, or the widget sheet in edit mode). The undo bar anchors to it so it never
+     * covers the dock.
+     */
+    val undoAnchor = View(context)
+
     var config: HomeConfig? = null
         set(value) { field = value; applyConfig(); requestLayout() }
 
@@ -67,6 +76,7 @@ class HomeView(context: Context) : ViewGroup(context) {
         addView(indicator)
         addView(searchBar)
         addView(editBar)
+        addView(undoAnchor)
         editBar.visibility = GONE
         shadowTop.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x50000000, 0x00000000))
         shadowBottom.background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x50000000, 0x00000000))
@@ -106,15 +116,19 @@ class HomeView(context: Context) : ViewGroup(context) {
         get() = config?.searchPlacement == SearchBarPlacement.DOCK_ABOVE || config?.searchPlacement == SearchBarPlacement.DOCK_BELOW
     val searchBarPersistent: Boolean get() = config?.searchPlacement == SearchBarPlacement.PERSISTENT
 
-    /** Height of one dock row. */
+    /** Height of one dock row (or width of the dock column in landscape). */
     fun dockRowHeight(c: HomeConfig): Int {
         val icon = 48 * dp * c.effectiveDockIconSize / 100
         val label = if (c.dockLabels) 20 * dp else 0f
-        val pad = HomeConfig.paddingDp(c.dockPaddingV, 16) * dp
+        val pad = HomeConfig.paddingDp(c.dockPaddingV, 12) * dp
         return (icon + label + pad + 8 * dp).toInt()
     }
 
     private val dockVisible: Boolean get() = config?.dockEnabled == true && !dockHidden
+
+    /** Phone in landscape: the dock becomes a column at the side instead of a squat bottom row. */
+    var sideDock = false
+        private set
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
@@ -143,36 +157,66 @@ class HomeView(context: Context) : ViewGroup(context) {
 
     private fun layoutChildren(w: Int, h: Int, measureOnly: Boolean) {
         val c = config ?: return
+        val landscape = w > h
+        sideDock = landscape && minOf(w, h) < 600 * dp && c.dockEnabled
         val left = insetLeft
-        val right = w - insetRight
+        var right = w - insetRight
         var bottom = h - insetBottom
-        val searchH = (64 * dp).toInt()
+        // Landscape phones have little height: a slimmer search bar.
+        val searchH = ((if (landscape) 52 else 64) * dp).toInt()
         val barSide = (16 * dp).toInt()
-        val indicatorH = (if (c.indicator == org.openlauncher.data.PageIndicatorStyle.NONE) 8 else 20) * dp
+        val indicatorH = (if (c.indicator == PageIndicatorStyle.NONE) 8 else if (landscape) 14 else 20) * dp
 
-        // Bottom stack: [search below] [dock] [search above] [indicator]
         val searchShown = searchBarInDock || searchBarPersistent
         searchBar.visibility = if (searchShown && !editMode) VISIBLE else GONE
-        if (c.searchPlacement == SearchBarPlacement.DOCK_BELOW) {
-            place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
-            bottom -= searchH
-        }
-        val dockH = if (c.dockEnabled) dockRowHeight(c) else 0
-        val dockTop = bottom - dockH
-        val dockPadH = HomeConfig.paddingDp(c.dockPaddingH, 8) * dp
-        dock.pages().forEach { it.setPadding(dockPadH.toInt(), 0, dockPadH.toInt(), 0) }
-        place(dock, left, dockTop, right, bottom, measureOnly)
-        if (!measureOnly) dock.visibility = if (dockVisible && !editMode) VISIBLE else GONE
-        // Dock background panel, inset by the configured padding percentage.
-        val bgInset = (w * c.dockBgPaddingPct / 100f / 2f).toInt()
-        val bgBottom = if (c.dockBgBehindNav) h else bottom
-        place(dockBackground, left + bgInset, dockTop, right - bgInset, bgBottom, measureOnly)
-        dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
-        // In overlay mode the dock is drawn over the page instead of taking space.
-        if (!c.dockOverlay) bottom = dockTop
-        if (c.searchPlacement == SearchBarPlacement.DOCK_ABOVE) {
-            place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
-            bottom -= searchH
+        val dockPages = dock.pages()
+        dockPages.forEach { it.vertical = sideDock }
+        // -1 = AUTO, resolved per layout below.
+        val dockPadH = HomeConfig.paddingDp(c.dockPaddingH, -1).let { if (it >= 0) it * dp else -1f }
+
+        val dockTop: Int
+        if (sideDock) {
+            // Dock column on the right; the search bar and indicator stay under the workspace.
+            val colW = dockRowHeight(c).coerceAtMost(w / 5)
+            val dockLeft = right - colW
+            val pad = (if (dockPadH >= 0f) dockPadH else 8 * dp).toInt()
+            dockPages.forEach { it.setPadding(0, pad, 0, pad) }
+            place(dock, dockLeft, insetTop, right, h - insetBottom, measureOnly)
+            if (!measureOnly) dock.visibility = if (dockVisible && !editMode) VISIBLE else GONE
+            val bgInset = (h * c.dockBgPaddingPct / 100f / 2f).toInt()
+            val bgRight = if (c.dockBgBehindNav) w else right
+            place(dockBackground, dockLeft, insetTop + bgInset, bgRight, h - insetBottom - bgInset, measureOnly)
+            dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
+            if (!c.dockOverlay) right = dockLeft
+            if (searchBarInDock) {
+                place(searchBar, left + barSide, bottom - searchH + (6 * dp).toInt(), right - barSide, bottom - (6 * dp).toInt(), measureOnly)
+                bottom -= searchH
+            }
+            dockTop = bottom
+        } else {
+            // Bottom stack: [search below] [dock] [search above] [indicator]
+            if (c.searchPlacement == SearchBarPlacement.DOCK_BELOW) {
+                place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
+                bottom -= searchH
+            }
+            // Never let the dock eat more than a fifth of the height (landscape tablets, huge icons).
+            val dockH = if (c.dockEnabled) dockRowHeight(c).coerceAtMost(h / 5) else 0
+            dockTop = bottom - dockH
+            val padPx = if (dockPadH >= 0f) dockPadH.toInt() else autoDockPadding(c, right - left, h)
+            dockPages.forEach { it.setPadding(padPx, 0, padPx, 0) }
+            place(dock, left, dockTop, right, bottom, measureOnly)
+            if (!measureOnly) dock.visibility = if (dockVisible && !editMode) VISIBLE else GONE
+            // Dock background panel, inset by the configured padding percentage.
+            val bgInset = (w * c.dockBgPaddingPct / 100f / 2f).toInt()
+            val bgBottom = if (c.dockBgBehindNav) h else bottom
+            place(dockBackground, left + bgInset, dockTop, right - bgInset, bgBottom, measureOnly)
+            dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
+            // In overlay mode the dock is drawn over the page instead of taking space.
+            if (!c.dockOverlay) bottom = dockTop
+            if (c.searchPlacement == SearchBarPlacement.DOCK_ABOVE) {
+                place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
+                bottom -= searchH
+            }
         }
         place(indicator, left, (bottom - indicatorH).toInt(), right, bottom, measureOnly)
         indicator.visibility = if (editMode) INVISIBLE else VISIBLE
@@ -185,14 +229,49 @@ class HomeView(context: Context) : ViewGroup(context) {
         }
         workspaceTop = top
         workspaceBottom = bottom
-        val ph = (HomeConfig.paddingDp(c.paddingH, 8) * dp).toInt()
-        val pv = (HomeConfig.paddingDp(c.paddingV, 8) * dp).toInt()
+        val ph = workspacePadding(c.paddingH, horizontal = true, right - left, bottom - top, c)
+        val pv = workspacePadding(c.paddingV, horizontal = false, right - left, bottom - top, c)
         workspace.pages.forEach { it.setPadding(ph, pv, ph, pv) }
         place(workspace, left, top, right, bottom, measureOnly)
 
         place(shadowTop, 0, 0, w, insetTop + (56 * dp).toInt(), measureOnly)
         place(shadowBottom, 0, h - insetBottom - (120 * dp).toInt(), w, h, measureOnly)
         place(editBar, left, insetTop, right, insetTop + (64 * dp).toInt(), measureOnly)
+        // In edit mode the widget sheet peeks at 42% of the height (see enterEditMode).
+        val anchorY = if (editMode) (h * 0.58f).toInt() else minOf(bottom + indicatorH.toInt(), dockTop)
+        place(undoAnchor, left, anchorY, right, anchorY, measureOnly)
+    }
+
+    /**
+     * Desktop padding in px. AUTO evens out lopsided cells: very wide cells (landscape) get side
+     * padding, very tall ones get top/bottom padding, otherwise a small margin.
+     */
+    private fun workspacePadding(step: PaddingStep, horizontal: Boolean, w: Int, h: Int, c: HomeConfig): Int {
+        if (step != PaddingStep.AUTO) return (HomeConfig.paddingDp(step, 0) * dp).toInt()
+        return HomeLayoutMath.autoPadding(horizontal, w.toFloat(), h.toFloat(), c.columns, c.rows, dp).toInt()
+    }
+
+    /** Dock AUTO side padding: dock slots as wide as desktop cells, so icons line up with columns. */
+    private fun autoDockPadding(c: HomeConfig, w: Int, h: Int): Int {
+        val ph = workspacePadding(c.paddingH, true, w, (h - insetTop - insetBottom).coerceAtLeast(1), c)
+        return HomeLayoutMath.dockSidePadding(w.toFloat(), ph.toFloat(), c.columns, c.dockIcons).toInt()
+    }
+
+    /**
+     * Drop targets (Look & feel): shrink the desktop towards the bottom so the targets at the top
+     * do not sit over the first row.
+     */
+    fun setDragZoom(on: Boolean, animate: Boolean) {
+        val ws = workspace
+        val wsH = ws.height.toFloat()
+        if (wsH <= 0f) return
+        val need = (insetTop + 64 * dp - workspaceTop).coerceAtLeast(24 * dp)
+        val target = if (on) (1f - need / wsH).coerceIn(0.8f, 0.96f) else 1f
+        ws.pivotX = ws.width / 2f
+        ws.pivotY = wsH
+        ws.animate().cancel()
+        if (animate) ws.animate().scaleX(target).scaleY(target).setDuration(200).start()
+        else { ws.scaleX = target; ws.scaleY = target }
     }
 
     fun setEditMode(on: Boolean) {

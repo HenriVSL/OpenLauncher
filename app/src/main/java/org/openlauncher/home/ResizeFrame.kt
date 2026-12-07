@@ -13,7 +13,8 @@ import kotlin.math.abs
 
 /**
  * Full-screen overlay drawing a resize frame with a handle on each side around a widget.
- * Dragging a handle resizes in whole cells (see [ResizeMath]); touching anywhere else ends.
+ * Dragging a handle resizes in whole cells, or half-cell steps with subgrid (see [ResizeMath]);
+ * touching anywhere else ends.
  */
 @SuppressLint("ViewConstructor")
 class ResizeFrame(
@@ -23,6 +24,8 @@ class ResizeFrame(
     private val selfId: Long,
     start: GridRect,
     private val allowOverlap: Boolean,
+    /** Subgrid positioning: edges snap to half cells (spans stay whole cells). */
+    private val subgrid: Boolean,
     private val onChange: (GridRect) -> Unit,
     private val onDone: () -> Unit,
 ) : View(context) {
@@ -89,7 +92,7 @@ class ResizeFrame(
                     Edge.LEFT, Edge.RIGHT -> (ev.x - downX) / cw
                     Edge.TOP, Edge.BOTTOM -> (ev.y - downY) / ch
                 }
-                val r = ResizeMath.resize(occ, dragStart, e, delta, selfId, allowOverlap)
+                val r = ResizeMath.resize(occ, dragStart, e, delta, selfId, allowOverlap, subgrid = subgrid)
                 if (r != rect) {
                     rect = r
                     invalidate()

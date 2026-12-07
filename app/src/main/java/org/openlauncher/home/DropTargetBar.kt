@@ -41,13 +41,20 @@ class DropTargetBar(context: Context) : LinearLayout(context) {
         addView(tv, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
     }
 
-    /** Shows only targets that apply to the dragged thing. */
-    fun configure(canRemove: Boolean, isApp: Boolean) {
+    /**
+     * Shows only targets that apply to the dragged thing: Remove for desktop/dock items, Uninstall
+     * for apps, App info for apps and app shortcuts.
+     */
+    fun configure(canRemove: Boolean, isApp: Boolean, hasAppInfo: Boolean = isApp) {
         views[Target.REMOVE]?.visibility = if (canRemove) View.VISIBLE else View.GONE
         views[Target.UNINSTALL]?.visibility = if (isApp) View.VISIBLE else View.GONE
-        views[Target.APP_INFO]?.visibility = if (isApp) View.VISIBLE else View.GONE
+        views[Target.APP_INFO]?.visibility = if (hasAppInfo) View.VISIBLE else View.GONE
         setHover(null)
     }
+
+    val hasTargets: Boolean get() = views.values.any { it.visibility == View.VISIBLE }
+
+    fun viewFor(t: Target): View? = views[t]
 
     /** Target under the raw screen point, or null; highlights it. */
     fun hitTest(rawX: Float, rawY: Float): Target? {
