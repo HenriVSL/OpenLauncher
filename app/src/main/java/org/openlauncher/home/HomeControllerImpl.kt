@@ -83,7 +83,12 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
      * close progress): 0 = none, 1 = fully zoomed out. Combined with home's own sources (edit
      * mode, app launch); does nothing when Wallpaper zoom effects is off.
      */
-    override fun setWallpaperZoom(progress: Float) = wallpaperZoom.set(ZOOM_EXTERNAL, progress, animate = false)
+    override fun setWallpaperZoom(progress: Float) {
+        wallpaperZoom.set(ZOOM_EXTERNAL, progress, animate = false)
+        // The drawer covers home: fade the desktop out with it so a see-through drawer (Style →
+        // App drawer → Transparency) shows the wallpaper, not icons and labels under its own.
+        home.alpha = 1f - progress.coerceIn(0f, 1f)
+    }
 
     override val undoAnchor: View get() = home.undoAnchor
 
