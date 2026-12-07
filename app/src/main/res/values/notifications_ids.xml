@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IconView tag holding BadgeBinder's live binding. -->
+    <item name="notifications_badge_binding" type="id" />
+</resources>
