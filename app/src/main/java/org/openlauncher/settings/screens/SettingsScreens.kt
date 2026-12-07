@@ -39,6 +39,8 @@ object SettingsScreens {
     const val BADGES = "badges"
     const val BACKUP = "backup"
     const val ABOUT = "about"
+    const val FAQ = "faq"
+    const val SUPPORT = "support"
     /** Style colour pages: "style_" + StyleSurface.key, e.g. "style_drawer". */
     const val STYLE_PREFIX = "style_"
 

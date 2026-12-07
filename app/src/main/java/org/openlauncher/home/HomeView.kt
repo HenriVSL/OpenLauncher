@@ -187,7 +187,7 @@ class HomeView(context: Context) : ViewGroup(context) {
             val bgRight = if (c.dockBgBehindNav) w else right
             place(dockBackground, dockLeft, insetTop + bgInset, bgRight, h - insetBottom - bgInset, measureOnly)
             dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
-            if (!c.dockOverlay) right = dockLeft
+            if (!c.dockOverlay && !dockHidden) right = dockLeft
             if (searchBarInDock) {
                 place(searchBar, left + barSide, bottom - searchH + (6 * dp).toInt(), right - barSide, bottom - (6 * dp).toInt(), measureOnly)
                 bottom -= searchH
@@ -212,7 +212,7 @@ class HomeView(context: Context) : ViewGroup(context) {
             place(dockBackground, left + bgInset, dockTop, right - bgInset, bgBottom, measureOnly)
             dockBackground.visibility = if (c.dockBackground && dockVisible && !editMode) VISIBLE else GONE
             // In overlay mode the dock is drawn over the page instead of taking space.
-            if (!c.dockOverlay) bottom = dockTop
+            if (!c.dockOverlay && !dockHidden) bottom = dockTop
             if (c.searchPlacement == SearchBarPlacement.DOCK_ABOVE) {
                 place(searchBar, left + barSide, bottom - searchH + (8 * dp).toInt(), right - barSide, bottom - (8 * dp).toInt(), measureOnly)
                 bottom -= searchH
@@ -261,7 +261,11 @@ class HomeView(context: Context) : ViewGroup(context) {
      * Drop targets (Look & feel): shrink the desktop towards the bottom so the targets at the top
      * do not sit over the first row.
      */
-    fun setDragZoom(on: Boolean, animate: Boolean) {
+    /**
+     * Drop-target zoom. [onFrame] runs on every animation frame (and once when not animating) so
+     * the drag can re-resolve its drop preview against the zoomed geometry while the finger rests.
+     */
+    fun setDragZoom(on: Boolean, animate: Boolean, onFrame: (() -> Unit)? = null) {
         val ws = workspace
         val wsH = ws.height.toFloat()
         if (wsH <= 0f) return
@@ -270,8 +274,14 @@ class HomeView(context: Context) : ViewGroup(context) {
         ws.pivotX = ws.width / 2f
         ws.pivotY = wsH
         ws.animate().cancel()
-        if (animate) ws.animate().scaleX(target).scaleY(target).setDuration(200).start()
-        else { ws.scaleX = target; ws.scaleY = target }
+        if (animate) {
+            ws.animate().scaleX(target).scaleY(target).setDuration(200)
+                .setUpdateListener(onFrame?.let { f -> android.animation.ValueAnimator.AnimatorUpdateListener { f() } })
+                .start()
+        } else {
+            ws.scaleX = target; ws.scaleY = target
+            onFrame?.invoke()
+        }
     }
 
     /** Dock icons that match the desktop size never come out larger than the fitted desktop icons. */

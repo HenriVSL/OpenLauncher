@@ -198,7 +198,10 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
                 if (animate) { bar.alpha = 0f; bar.animate().alpha(1f).setDuration(150).start() }
                 dropBar = bar
                 // Room for the targets: the desktop shrinks away from the top while dragging.
-                home.setDragZoom(true, animate)
+                home.setDragZoom(true, animate) {
+                    // The page shrinks under a resting finger: keep the preview on the zoomed grid.
+                    if (dragView != null) onMove(lastRawX, lastRawY)
+                }
             }
         }
 

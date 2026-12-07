@@ -53,6 +53,8 @@ object SettingsTabScreens {
             selectDefaultLauncher(it)
         }
         nav(R.string.settings_about, S.ABOUT) { it.getString(R.string.settings_about_summary, BuildConfig.VERSION_NAME) }
+        nav(R.string.settings_faq, S.FAQ) { it.getString(R.string.settings_faq_summary) }
+        nav(R.string.settings_support, S.SUPPORT) { it.getString(R.string.settings_support_summary) }
     }
 
     val all: List<Screen> = listOf(
@@ -76,6 +78,8 @@ object SettingsTabScreens {
         Screen(S.BADGES, R.string.settings_badges, build = { badges() }),
         Screen(S.BACKUP, R.string.settings_backup, build = { backup() }),
         Screen(S.ABOUT, R.string.settings_about, build = { about() }),
+        Screen(S.FAQ, R.string.settings_faq, build = { faq() }),
+        Screen(S.SUPPORT, R.string.settings_support, build = { support() }),
     )
 
     // ---- Home screen ----
@@ -139,7 +143,7 @@ object SettingsTabScreens {
 
         header(R.string.settings_advanced)
         switch(Prefs.DOCK_OVERLAY, R.string.settings_dock_overlay, R.string.settings_dock_overlay_summary).enabledWhen(on)
-        switch(Prefs.DOCK_AUTO_CLOSE, R.string.settings_auto_close, R.string.settings_dock_auto_close_summary).enabledWhen(on)
+        switch(Prefs.DOCK_AUTO_CLOSE, R.string.settings_auto_close, R.string.settings_dock_auto_close_summary).enabledWhen { on() && prefs[Prefs.DOCK_OVERLAY] }
         switch(Prefs.DOCK_REMEMBER_POSITION, R.string.settings_remember_position, R.string.settings_dock_remember_summary).enabledWhen(on)
     }
 
@@ -466,6 +470,48 @@ object SettingsTabScreens {
         action(R.string.settings_default_launcher, { if (isDefaultLauncher(it)) it.getString(R.string.settings_default_launcher_yes) else it.getString(R.string.settings_default_launcher_no) }) {
             selectDefaultLauncher(it)
         }
+    }
+
+    private val FAQ_ENTRIES = listOf(
+        R.string.settings_faq_q_default to R.string.settings_faq_a_default,
+        R.string.settings_faq_q_hidden to R.string.settings_faq_a_hidden,
+        R.string.settings_faq_q_badges to R.string.settings_faq_a_badges,
+        R.string.settings_faq_q_lock to R.string.settings_faq_a_lock,
+        R.string.settings_faq_q_layout to R.string.settings_faq_a_layout,
+        R.string.settings_faq_q_backup to R.string.settings_faq_a_backup,
+        R.string.settings_faq_q_privacy to R.string.settings_faq_a_privacy,
+        R.string.settings_faq_q_reset to R.string.settings_faq_a_reset,
+    )
+
+    private fun ScreenScope.faq() {
+        for ((q, a) in FAQ_ENTRIES) {
+            header(q)
+            info(a)
+        }
+    }
+
+    private fun ScreenScope.support() {
+        info(R.string.settings_support_text)
+        action(R.string.settings_support_share, { it.getString(R.string.settings_support_share_summary) }) { host ->
+            val text = diagnostics(host.activity)
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, host.activity.getString(R.string.settings_support_subject, BuildConfig.VERSION_NAME))
+                .putExtra(Intent.EXTRA_TEXT, text)
+            runCatching { host.activity.startActivity(Intent.createChooser(send, host.activity.getString(R.string.settings_support))) }
+        }
+        action(R.string.settings_faq, { it.getString(R.string.settings_faq_summary) }) { it.open(S.FAQ) }
+    }
+
+    /** Device and app facts for a bug report; nothing personal (no app list, no settings values). */
+    private fun diagnostics(ctx: Context): String = buildString {
+        appendLine("OpenLauncher ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine("Device ${Build.MANUFACTURER} ${Build.MODEL}")
+        val dm = ctx.resources.displayMetrics
+        appendLine("Display ${dm.widthPixels}x${dm.heightPixels} @${dm.densityDpi}dpi")
+        appendLine("Default launcher: ${isDefaultLauncher(ctx)}")
+        appendLine()
+        appendLine(ctx.getString(R.string.settings_support_describe))
     }
 
     fun isDefaultLauncher(ctx: Context): Boolean {

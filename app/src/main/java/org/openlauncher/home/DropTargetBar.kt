@@ -22,6 +22,8 @@ class DropTargetBar(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
+        // White labels must stay readable over light wallpapers: a soft scrim from the top edge.
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x88000000.toInt(), 0x44000000, 0))
         add(Target.REMOVE, R.string.home_drop_remove)
         add(Target.UNINSTALL, R.string.home_drop_uninstall)
         add(Target.APP_INFO, R.string.home_drop_app_info)

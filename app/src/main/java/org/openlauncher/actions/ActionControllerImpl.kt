@@ -64,24 +64,12 @@ class ActionControllerImpl(private val launcher: Launcher) : ActionController {
         LauncherAction.RECENT_APPS -> SystemActions.recentApps(launcher)
         LauncherAction.SCREEN_LOCK -> SystemActions.lockScreen(launcher)
         LauncherAction.SEARCH_WINDOW -> { launcher.search.open(); true }
-        LauncherAction.TOGGLE_NOTIFICATION_BAR -> { toggleStatusBar(); true }
+        LauncherAction.TOGGLE_NOTIFICATION_BAR -> { launcher.home.toggleStatusBar(); true }
         LauncherAction.TOGGLE_DOCK -> { launcher.home.toggleDock(); true }
         LauncherAction.DEFAULT_PAGE -> { launcher.home.goToDefaultPage(); true }
         LauncherAction.DESKTOP_PREVIEWS -> { launcher.home.enterEditMode(); true }
         LauncherAction.LAUNCHER_SETTINGS -> {
             runCatching { launcher.startActivity(SettingsActivity.intent(launcher)) }.isSuccess
-        }
-    }
-
-    private fun toggleStatusBar() {
-        val decor = launcher.window.decorView
-        val controller = WindowCompat.getInsetsController(launcher.window, decor)
-        val visible = ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.statusBars()) ?: true
-        if (visible) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.statusBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.statusBars())
         }
     }
 

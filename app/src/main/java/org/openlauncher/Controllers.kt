@@ -53,6 +53,8 @@ interface HomeController {
     fun exitEditMode()
     val isInEditMode: Boolean
     fun toggleDock()
+    /** Toggle notification bar action: flips the home status bar from its configured visibility. */
+    fun toggleStatusBar()
     /** Re-reads settings and rebuilds layout (called after settings change). */
     fun reloadSettings()
     /** Returns true if it consumed Back (e.g. leaving edit mode). */

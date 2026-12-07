@@ -96,13 +96,13 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         // Dock → Remember position off: the dock is back on its first page next time.
         if (!prefs[Prefs.DOCK_REMEMBER_POSITION] && home.dock.childCount > 0) home.dock.snapToPage(0, false)
         // Dock → Automatically close: an overlay dock hides once an app took over.
-        if (config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) home.dockHidden = true
+        if (config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) { home.dockHidden = true; dockToggled = false }
     }
 
     /** Zooms the wallpaper as an app opens (Home → Wallpaper zoom effects). */
     private fun onLaunching() {
         wallpaperZoom.set(ZOOM_LAUNCH, 1f)
-        if (config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) home.dockHidden = true
+        if (config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) { home.dockHidden = true; dockToggled = false }
     }
 
     fun start() {
@@ -191,7 +191,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         binder.setConfig(c)
         binder.clear()
         home.config = c
-        home.dockHidden = c.dockOverlay
+        // Overlay docks start hidden; a Toggle dock choice survives unrelated settings changes.
+        home.dockHidden = c.dockOverlay != dockToggled
         val ws = home.workspace
         ws.removeAllViews()
         ws.effect = c.transition
@@ -271,11 +272,26 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         layout.add(p.copy(type = ItemType.SEARCH_WIDGET))
     }
 
+    private var statusBarPref: Boolean? = null
+    private var statusBarToggled = false
+
+    /** Toggle notification bar action: flips the status bar from its configured visibility. */
+    override fun toggleStatusBar() {
+        statusBarToggled = !statusBarToggled
+        val window = launcher.window
+        val ctl = WindowCompat.getInsetsController(window, window.decorView)
+        ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        applyWindowFlags()
+    }
+
     /** Status bar visibility, icon tint and black bars on home (Look & feel). */
     private fun applyWindowFlags() {
         val window = launcher.window
         val ctl = WindowCompat.getInsetsController(window, window.decorView)
-        if (prefs[Prefs.LF_SHOW_STATUS_BAR]) ctl.show(WindowInsetsCompat.Type.statusBars()) else ctl.hide(WindowInsetsCompat.Type.statusBars())
+        // The Toggle notification bar action flips the configured state until the setting changes.
+        val showPref = prefs[Prefs.LF_SHOW_STATUS_BAR]
+        if (showPref != statusBarPref) { statusBarPref = showPref; statusBarToggled = false }
+        if (showPref != statusBarToggled) ctl.show(WindowInsetsCompat.Type.statusBars()) else ctl.hide(WindowInsetsCompat.Type.statusBars())
         // Picks the drawer's / search window's tint instead while they are open.
         SystemBars.apply(launcher)
     }
@@ -593,8 +609,12 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         runCatching { launcher.startActivity(chooser) }
     }
 
+    /** Whether Toggle dock flipped the dock away from its configured state. */
+    private var dockToggled = false
+
     override fun toggleDock() {
         home.dockHidden = !home.dockHidden
+        dockToggled = home.dockHidden != config.dockOverlay
     }
 
     // ---- Items ----
@@ -628,10 +648,13 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         resizeFrame = null
     }
 
-    override fun findPlacement(spanX: Int, spanY: Int): LayoutItem? {
+    override fun findPlacement(spanX: Int, spanY: Int): LayoutItem? = findPlacement(spanX, spanY, currentPage)
+
+    /** First free area from [fromPage] on (new apps start at the first page: "first free cell"). */
+    private fun findPlacement(spanX: Int, spanY: Int, fromPage: Int): LayoutItem? {
         if (isLocked) return null
         val c = config
-        val f = Placement.findOnDesktop(layout.items.value, pageCount, currentPage, c.columns, c.rows, c.subgrid, spanX, spanY)
+        val f = Placement.findOnDesktop(layout.items.value, pageCount, fromPage, c.columns, c.rows, c.subgrid, spanX, spanY)
         if (f.addsPage) addPage()
         return LayoutItem(
             type = ItemType.APP, container = Container.DESKTOP, screen = f.screen,
@@ -651,7 +674,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
                 } ?: return
                 for (a in apps.filter { it.packageName == change.packageName && it.user == change.user }) {
                     if (layout.items.value.any { it.type == ItemType.APP && it.appKey == a.key }) continue
-                    val p = findPlacement(1, 1) ?: return
+                    val p = findPlacement(1, 1, fromPage = 0) ?: return
                     layout.add(p.copy(type = ItemType.APP, appKey = a.key))
                 }
             }

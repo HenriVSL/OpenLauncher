@@ -117,7 +117,7 @@
     <string name="settings_dock_pages">Dock pages</string>
     <string name="settings_dock_overlay">Display as overlay</string>
     <string name="settings_dock_overlay_summary">Draw the dock above the page, for a Toggle dock gesture</string>
-    <string name="settings_dock_auto_close_summary">Hide the dock after launching an app</string>
+    <string name="settings_dock_auto_close_summary">Hide the overlay dock after launching an app (needs Display as overlay)</string>
     <string name="settings_dock_remember_summary">Keep the current dock page after leaving</string>
 
     <!-- App drawer -->
@@ -487,4 +487,29 @@
         <item>DuckDuckGo</item>
         <item>YouTube Music</item>
     </string-array>
+    <string name="settings_faq">FAQ</string>
+    <string name="settings_faq_summary">Answers to common questions</string>
+    <string name="settings_faq_q_default">How do I make OpenLauncher my home app?</string>
+    <string name="settings_faq_a_default">Settings → Select default launcher opens the system chooser. Pick OpenLauncher and the Home button will always return here.</string>
+    <string name="settings_faq_q_hidden">Where did a hidden app go?</string>
+    <string name="settings_faq_a_hidden">Hidden apps leave the drawer and search but stay installed. Unhide them in App drawer → Hide apps, or from a drawer icon\'s long-press menu.</string>
+    <string name="settings_faq_q_badges">Why don\'t I see notification badges?</string>
+    <string name="settings_faq_a_badges">Turn on Notification badges and grant notification access when asked. Badges are built only from notifications on this device.</string>
+    <string name="settings_faq_q_lock">The Screen lock action asks for a permission. Why?</string>
+    <string name="settings_faq_a_lock">Android only lets launchers lock the screen through an accessibility service (keeps fingerprint and face unlock) or, as a fallback, device admin. OpenLauncher uses them for nothing else.</string>
+    <string name="settings_faq_q_layout">Icons won\'t move or the desktop doesn\'t accept drops.</string>
+    <string name="settings_faq_a_layout">Check Home screen → Advanced → Lock layout. To place items on occupied cells, turn on Overlap when placing.</string>
+    <string name="settings_faq_q_backup">How do I move my setup to another phone?</string>
+    <string name="settings_faq_a_backup">Backup &amp; restore → Share backup creates one file with your layout, settings and custom icons. Open it on the other phone with Restore backup. Widgets are re-bound on the new device.</string>
+    <string name="settings_faq_q_privacy">Does OpenLauncher send any data?</string>
+    <string name="settings_faq_a_privacy">No. There are no ads, analytics or AI services. The only network use is the optional web suggestions in search, sent to the service you choose (or none).</string>
+    <string name="settings_faq_q_reset">How do I start over?</string>
+    <string name="settings_faq_a_reset">Backup &amp; restore → Reset to default clears all customisation; Quick start re-runs first-run setup and can import a layout.</string>
+    <string name="settings_support">Contact support</string>
+    <string name="settings_support_summary">Report a problem or ask a question</string>
+    <string name="settings_support_text">OpenLauncher is an open-source project. To report a problem or ask a question, open an issue on the project\'s issue tracker or write to its maintainers, and include the device details below. Nothing is sent automatically.</string>
+    <string name="settings_support_share">Share device details</string>
+    <string name="settings_support_share_summary">App version, Android version and device model, ready to paste into a report</string>
+    <string name="settings_support_subject">OpenLauncher %1$s support</string>
+    <string name="settings_support_describe">Describe the problem and the steps that lead to it:</string>
 </resources>
