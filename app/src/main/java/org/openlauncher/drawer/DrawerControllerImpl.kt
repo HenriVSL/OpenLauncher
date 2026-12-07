@@ -314,7 +314,12 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
                     rawApps = newApps
                     lastIconVersion = iconVersion
                     // Per-app label overrides (Edit shortcut dialog) apply everywhere in the drawer.
-                    allApps = newApps.map { a -> app.icons.labelFor(a).let { l -> if (l == a.label) a else a.copy(label = l) } }
+                    var renamed = false
+                    val labelled = newApps.map { a ->
+                        app.icons.labelFor(a).let { l -> if (l == a.label) a else { renamed = true; a.copy(label = l) } }
+                    }
+                    // The repository sorts by the original labels; renamed apps move to their new place.
+                    allApps = if (renamed) labelled.sortedWith { x, y -> collator.compare(x.label, y.label) } else labelled
                     hidden = arr[1] as Set<AppKey>
                     groups = arr[2] as List<DrawerGroup>
                     overrides = arr[3] as Map<String, DrawerCategory>

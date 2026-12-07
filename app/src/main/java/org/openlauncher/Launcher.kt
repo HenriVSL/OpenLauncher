@@ -120,7 +120,8 @@ class Launcher : AppCompatActivity() {
     fun closeTopSurface(): Boolean = when {
         popup.isShowing -> { popup.dismiss(); true }
         folders.isOpen -> { folders.close(); true }
-        widgets.isSheetShowing -> { widgets.hideSheet(); true }
+        // In edit mode the sheet belongs to it: Back leaves edit mode (which also hides the sheet).
+        widgets.isSheetShowing && !home.isInEditMode -> { widgets.hideSheet(); true }
         search.isOpen -> search.onBackPressed().also { if (!it) search.close() } || true
         drawer.isOpen -> drawer.onBackPressed().also { if (!it) drawer.close() } || true
         home.onBackPressed() -> true

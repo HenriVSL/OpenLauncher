@@ -72,8 +72,9 @@ object FolderMath {
         if (n == 0) return emptyList()
         return when (layout) {
             FolderIconLayout.GRID -> {
-                val s = 0.34f
-                val a = 0.31f; val b = 0.69f
+                // App icon bitmaps carry their own margin, so slots are generous to stay legible.
+                val s = 0.40f
+                val a = 0.29f; val b = 0.71f
                 listOf(Slot(a, a, s), Slot(b, a, s), Slot(a, b, s), Slot(b, b, s)).take(n)
             }
             FolderIconLayout.RADIAL -> {

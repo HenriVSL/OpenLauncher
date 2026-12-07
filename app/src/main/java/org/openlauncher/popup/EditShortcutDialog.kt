@@ -19,6 +19,8 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.openlauncher.Launcher
 import org.openlauncher.R
+import org.openlauncher.drawer.DrawerGroup
+import org.openlauncher.drawer.DrawerGroupStore
 import org.openlauncher.actions.ActionPickerActivity
 import org.openlauncher.app
 import org.openlauncher.folder.FolderIcons
@@ -92,12 +94,13 @@ class EditShortcutDialog(private val launcher: Launcher) {
         val content = column()
         content.addView(iconSection(info.key) { ref -> ref?.let { app.icons.resolveRef(it) } ?: baseIcon(info.key) })
         val label = labelField(content, R.string.popup_edit_label, overrides.label(info.key) ?: info.label)
-        content.addView(groupsPlaceholder())
+        val groups = groupsChecklist(content, info.key)
         refreshPreview { ref -> ref?.let { app.icons.resolveRef(it) } ?: baseIcon(info.key) }
         dialog(R.string.popup_edit_title, content) {
             val text = label.text?.toString().orEmpty()
             overrides.set(info.key, customIcon, if (text == info.label) null else text)
             app.icons.invalidate(info.packageName)
+            groups.apply()
         }
     }
 
@@ -231,12 +234,56 @@ class EditShortcutDialog(private val launcher: Launcher) {
         return row to summary
     }
 
-    /** Drawer groups live in the drawer package; until it exposes them this is a pointer there. */
-    private fun groupsPlaceholder(): View {
-        val (row, _) = twoLine(R.string.popup_edit_groups, launcher.getString(R.string.popup_edit_groups_placeholder))
-        row.isEnabled = false
-        row.isClickable = false
-        return row
+    /** Pending drawer-group membership edits from the checklist; [apply] writes them on Save. */
+    private class GroupEdits(val apply: () -> Unit)
+
+    /**
+     * Drawer Edit dialog: a checklist of the drawer groups (tabs and folders) the app belongs to,
+     * plus New group to create one containing it right away.
+     */
+    private fun groupsChecklist(content: LinearLayout, key: AppKey): GroupEdits {
+        val store = DrawerGroupStore.get(launcher)
+        val member = key.flatten()
+        val wanted = HashMap<String, Boolean>()
+        content.addView(TextView(launcher).apply {
+            setText(R.string.popup_edit_groups)
+            setTextColor(style.onSurface)
+            textSize = 16f
+            setPadding(0, style.dp(12), 0, style.dp(4))
+        })
+        val list = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(list)
+        fun addRow(g: DrawerGroup, checked: Boolean) {
+            val kind = launcher.getString(if (g.kind == DrawerGroup.Kind.TAB) R.string.popup_group_tab else R.string.popup_group_folder)
+            list.addView(com.google.android.material.checkbox.MaterialCheckBox(launcher).apply {
+                text = "${g.name} · $kind"
+                setTextColor(style.onSurface)
+                isChecked = checked
+                setOnCheckedChangeListener { _, c -> wanted[g.id] = c }
+            })
+        }
+        for (g in store.groups.value) addRow(g, member in g.members)
+        content.addView(com.google.android.material.button.MaterialButton(
+            launcher, null, androidx.appcompat.R.attr.borderlessButtonStyle,
+        ).apply {
+            setText(R.string.popup_new_group)
+            setOnClickListener {
+                val field = android.widget.EditText(launcher).apply { setSingleLine(); setHint(R.string.popup_group_name) }
+                MaterialAlertDialogBuilder(launcher)
+                    .setTitle(R.string.popup_new_group)
+                    .setView(android.widget.FrameLayout(launcher).apply {
+                        setPadding(style.dp(24), style.dp(8), style.dp(24), 0)
+                        addView(field)
+                    })
+                    .setPositiveButton(R.string.popup_save) { _, _ ->
+                        val name = field.text?.toString()?.trim().orEmpty()
+                        if (name.isNotEmpty()) addRow(store.create(name, DrawerGroup.Kind.FOLDER, listOf(member)), true)
+                    }
+                    .setNegativeButton(R.string.popup_cancel, null)
+                    .show()
+            }
+        })
+        return GroupEdits { wanted.forEach { (id, c) -> store.setMembership(key, id, c) } }
     }
 
     private fun dialog(titleRes: Int, content: LinearLayout, onSave: () -> Unit) {

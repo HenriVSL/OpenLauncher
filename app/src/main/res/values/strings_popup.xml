@@ -56,7 +56,10 @@
     <string name="popup_edit_swipe_to_open">Swipe to open folder</string>
     <string name="popup_edit_swipe_to_open_summary">Tap launches the first app, swipe opens the folder</string>
     <string name="popup_edit_groups">Drawer groups</string>
-    <string name="popup_edit_groups_placeholder">Groups are managed in Settings → App drawer</string>
+    <string name="popup_new_group">New group</string>
+    <string name="popup_group_name">Group name</string>
+    <string name="popup_group_tab">tab</string>
+    <string name="popup_group_folder">folder</string>
     <string name="popup_edit_new_group">New group</string>
     <string name="popup_save">Save</string>
     <string name="popup_cancel">Cancel</string>
