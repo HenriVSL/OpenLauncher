@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Secondary display home (secondary package) -->
+    <string name="secondary_title">OpenLauncher (second display)</string>
+    <string name="secondary_search_hint">Search apps</string>
+    <string name="secondary_cant_open">Can\'t open app</string>
+</resources>
