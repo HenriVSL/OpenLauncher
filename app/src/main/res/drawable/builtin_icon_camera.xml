@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Built-in icon set (camera): flat circle, white glyph. Generated; keep the set consistent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#546E7A" android:pathData="M2,24a22,22 0,1 1,44,0a22,22 0,1 1,-44,0z" />
+    <path android:fillColor="#14000000" android:pathData="M2,24a22,22 0,0 0,44,0z" />
+    <group android:translateX="12" android:translateY="12">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M9,3L7.2,5H4a2,2 0,0 0,-2,2v11a2,2 0,0 0,2,2h16a2,2 0,0 0,2,-2V7a2,2 0,0 0,-2,-2h-3.2L15,3z" />
+        <path android:fillColor="#546E7A" android:fillType="evenOdd" android:pathData="M7.4,12.5a4.6,4.6 0,1 1,9.2,0a4.6,4.6 0,1 1,-9.2,0z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M9,12.5a3,3 0,1 1,6,0a3,3 0,1 1,-6,0z" />
+    </group>
+</vector>

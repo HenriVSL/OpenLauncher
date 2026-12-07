@@ -39,6 +39,7 @@ import org.openlauncher.settings.screens.SettingsScreens as S
 object SettingsTabScreens {
 
     fun root(s: ScreenScope) = with(s) {
+        add(ExtraHomeResetBannerRow())
         nav(R.string.settings_home_screen, S.HOME) { it.getString(R.string.settings_home_screen_summary) }
         nav(R.string.settings_app_drawer, S.DRAWER) { it.getString(R.string.settings_app_drawer_summary) }
         nav(R.string.settings_folders, S.FOLDERS) { it.getString(R.string.settings_folders_summary) }
@@ -177,6 +178,7 @@ object SettingsTabScreens {
             val n = it.app.hiddenApps.hidden.value.size
             it.resources.getQuantityString(R.plurals.settings_hidden_count, n, n)
         }
+        nav(R.string.extra_groups_title, ExtraScreens.DRAWER_GROUPS) { ExtraScreens.groupsSummary(it) }
 
         header(R.string.settings_advanced)
         switch(Prefs.DRAWER_AUTO_CLOSE, R.string.settings_auto_close, R.string.settings_drawer_auto_close_summary)
@@ -212,6 +214,7 @@ object SettingsTabScreens {
     // ---- Search ----
 
     private fun ScreenScope.search() {
+        add(ExtraSearchPreviewRow())
         header(R.string.settings_search_window)
         choice(Prefs.SEARCH_MODE, R.string.settings_mode, R.array.settings_search_mode_entries)
         switch(Prefs.SEARCH_APPS_ONE_ROW, R.string.settings_apps_one_row)
@@ -470,7 +473,7 @@ object SettingsTabScreens {
         action(R.string.settings_backup_share, { it.getString(R.string.settings_backup_share_summary) }) { ui(it).share() }
         action(R.string.settings_backup_restore, { it.getString(R.string.settings_backup_restore_summary) }) { ui(it).restore() }
         header(R.string.settings_backup_other)
-        nav(R.string.settings_quick_start, S.QUICK_START) { it.getString(R.string.settings_quick_start_summary) }
+        action(R.string.settings_quick_start, { it.getString(R.string.settings_quick_start_summary) }) { org.openlauncher.quickstart.QuickStart.start(it.activity) }
         action(R.string.settings_reset_title, { it.getString(R.string.settings_reset_summary) }) { ui(it).reset() }
     }
 

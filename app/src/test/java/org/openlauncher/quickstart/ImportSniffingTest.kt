@@ -48,6 +48,7 @@ class ImportSniffingTest {
         assertEquals(FileFormat.ZIP, BackupSniffer.format(byteArrayOf(0x50, 0x4B, 3, 4, 0)))
         assertEquals(FileFormat.SQLITE, BackupSniffer.format("SQLite format 3\u0000rest".toByteArray()))
         assertEquals(FileFormat.JSON, BackupSniffer.format("  \n{\"format\":1}".toByteArray()))
+        assertEquals(FileFormat.JSON, BackupSniffer.format(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte(), '{'.code.toByte())))
         assertEquals(FileFormat.OTHER, BackupSniffer.format("hello".toByteArray()))
     }
 

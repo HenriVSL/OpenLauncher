@@ -32,7 +32,9 @@ object QuickStart {
     /** Opens the wizard (Settings → Backup & restore → Quick start, or first run). */
     fun start(context: Context, firstRun: Boolean = false) {
         val i = Intent(context, QuickStartActivity::class.java).putExtra(QuickStartActivity.EXTRA_FIRST_RUN, firstRun)
-        if (context !is Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // First run: its own task, so pressing Home (Launcher clears its task on launch) or
+        // visiting the role dialog doesn't throw the wizard away. From Settings: on top of Settings.
+        if (firstRun || context !is Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(i) }
     }
 }

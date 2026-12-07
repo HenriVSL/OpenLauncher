@@ -17,8 +17,9 @@ object BackupSniffer {
         head.size >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
             head[2].toInt() == 3 && head[3].toInt() == 4 -> FileFormat.ZIP
         head.size >= 15 && String(head, 0, 15, Charsets.US_ASCII) == "SQLite format 3" -> FileFormat.SQLITE
-        head.dropWhile { it.toInt().toChar().isWhitespace() || it.toInt() == 0xEF || it.toInt() == 0xBB || it.toInt() == 0xBF }
-            .firstOrNull()?.toInt()?.toChar() == '{' -> FileFormat.JSON
+        // Skip whitespace and a UTF-8 byte order mark before the opening brace.
+        head.map { it.toInt() and 0xFF }.dropWhile { it.toChar().isWhitespace() || it == 0xEF || it == 0xBB || it == 0xBF }
+            .firstOrNull() == '{'.code -> FileFormat.JSON
         else -> FileFormat.OTHER
     }
 

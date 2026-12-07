@@ -91,6 +91,7 @@ class Launcher : AppCompatActivity() {
                 closeTopSurface()
             }
         })
+        org.openlauncher.quickstart.QuickStart.onLauncherCreate(this, savedInstanceState)
     }
 
     override fun onDestroy() {

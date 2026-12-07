@@ -42,6 +42,8 @@ class DrawerGroupStore private constructor(context: Context) {
 
     fun delete(id: String) = commit(_groups.value.filterNot { it.id == id })
 
+    fun reorder(ids: List<String>) = commit(_groups.value.sortedBy { g -> ids.indexOf(g.id).let { if (it < 0) Int.MAX_VALUE else it } })
+
     fun setMembers(id: String, members: List<String>) =
         commit(_groups.value.map { if (it.id == id) it.copy(members = members.distinct()) else it })
 

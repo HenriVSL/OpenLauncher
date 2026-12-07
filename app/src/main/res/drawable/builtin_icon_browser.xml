@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Built-in icon set (browser): flat circle, white glyph. Generated; keep the set consistent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#039BE5" android:pathData="M2,24a22,22 0,1 1,44,0a22,22 0,1 1,-44,0z" />
+    <path android:fillColor="#14000000" android:pathData="M2,24a22,22 0,0 0,44,0z" />
+    <group android:translateX="12" android:translateY="12">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M3.5,12a8.5,8.5 0,1 1,17,0a8.5,8.5 0,1 1,-17,0z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,3.5c-2.4,2.3 -3.8,5.2 -3.8,8.5s1.4,6.2 3.8,8.5c2.4,-2.3 3.8,-5.2 3.8,-8.5s-1.4,-6.2 -3.8,-8.5z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M3.5,12h17M4.8,7.5h14.4M4.8,16.5h14.4" />
+    </group>
+</vector>

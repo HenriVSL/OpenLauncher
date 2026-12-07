@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Built-in icon set (calendar): flat circle, white glyph. Generated; keep the set consistent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#3949AB" android:pathData="M2,24a22,22 0,1 1,44,0a22,22 0,1 1,-44,0z" />
+    <path android:fillColor="#14000000" android:pathData="M2,24a22,22 0,0 0,44,0z" />
+    <group android:translateX="12" android:translateY="12">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M5,5h14a2,2 0,0 1,2,2v12a2,2 0,0 1,-2,2h-14a2,2 0,0 1,-2,-2v-12a2,2 0,0 1,2,-2z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M7.7,2.5h0.1a1.2,1.2 0,0 1,1.2,1.2v2.6a1.2,1.2 0,0 1,-1.2,1.2h-0.1a1.2,1.2 0,0 1,-1.2,-1.2v-2.6a1.2,1.2 0,0 1,1.2,-1.2z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M16.2,2.5h0.1a1.2,1.2 0,0 1,1.2,1.2v2.6a1.2,1.2 0,0 1,-1.2,1.2h-0.1a1.2,1.2 0,0 1,-1.2,-1.2v-2.6a1.2,1.2 0,0 1,1.2,-1.2z" />
+        <path android:fillColor="#3949AB" android:fillType="evenOdd" android:pathData="M5,10h14v9h-14z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M7,12h4v4h-4z" />
+    </group>
+</vector>
