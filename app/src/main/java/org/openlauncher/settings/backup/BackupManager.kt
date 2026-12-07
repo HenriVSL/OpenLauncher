@@ -217,6 +217,10 @@ class BackupManager(context: Context) {
         for (name in EXTRA_PREFS_FILES) extraPrefs(name).edit().clear().commit()
         reloadExtraStores()
         app.hiddenApps.setAll(emptySet())
+        // Release the widgets' ids; a later restore shows "Widget unavailable — tap to set up" for them.
+        val host = org.openlauncher.widgets.LauncherWidgetHost(ctx)
+        app.layout.items.value.filter { it.type == ItemType.WIDGET && it.appWidgetId >= 0 }
+            .forEach { runCatching { host.deleteAppWidgetId(it.appWidgetId) } }
         app.layout.clear()
         iconsDir.deleteRecursively()
         app.icons.invalidate()

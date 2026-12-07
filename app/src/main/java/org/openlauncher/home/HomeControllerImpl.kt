@@ -167,6 +167,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         val target = n.coerceAtLeast(1)
         while (ws.pageCount < target) ws.addPage(newPage())
         while (ws.pageCount > target) ws.removeLastPage()
+        if (home.indicator.count != ws.pageCount) home.post { updateWallpaper(ws.scrollPos) }
         home.indicator.count = ws.pageCount
         home.requestLayout()
     }
@@ -283,6 +284,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         prefs.set(Prefs.HOME_DEFAULT_PAGE, PageMath.defaultAfterMove(prefs[Prefs.HOME_DEFAULT_PAGE], from, to, n))
         home.workspace.snapToPage(to, false)
         updateEditBar()
+        // The workspace settles on the moved card after this frame; refresh the house then too.
+        home.post { updateEditBar() }
     }
 
     private fun removePage(page: Int) {
@@ -462,7 +465,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         val wsH = (home.workspaceBottom - home.workspaceTop).toFloat().coerceAtLeast(1f)
         val dp = launcher.resources.displayMetrics.density
         val targetTop = home.insetTop + 72 * dp
-        val scale = ((h * 0.62f - targetTop) / wsH).coerceIn(0.4f, 0.7f)
+        // The card ends just above the widget sheet, which peeks at 42% of the screen height.
+        val scale = ((h * 0.56f - targetTop) / wsH).coerceIn(0.4f, 0.7f)
         val pivotY = ((targetTop - wsTop) / (1f - scale)).coerceAtLeast(0f)
         home.setEditMode(true)
         home.workspace.setEditMode(true, !config.disableAnimations, scale, pivotY)
