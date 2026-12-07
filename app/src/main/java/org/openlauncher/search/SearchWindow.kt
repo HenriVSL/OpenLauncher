@@ -734,8 +734,17 @@ internal class SearchWindow(
                 is Microresult.Calculation -> ui.row(ui.icon(R.drawable.search_ic_calculate, ui.primary), m.text, "${m.expression}  ·  ${launcher.getString(R.string.search_tap_to_copy)}", titleSizeSp = 20f).apply {
                     setOnClickListener { copy(m.plain) }
                 }
-                is Microresult.Conversion -> ui.row(ui.icon(R.drawable.search_ic_convert, ui.primary), m.conversion.display(), launcher.getString(R.string.search_tap_to_copy), titleSizeSp = 20f).apply {
-                    setOnClickListener { copy(UnitConverter.format(m.conversion.result)) }
+                // A direct link: tap hands the conversion to the first Search with provider; long-press copies.
+                is Microresult.Conversion -> ui.row(
+                    ui.icon(R.drawable.search_ic_convert, ui.primary), m.conversion.display(),
+                    launcher.getString(if (providers.isEmpty()) R.string.search_tap_to_copy else R.string.search_conversion_link),
+                    titleSizeSp = 20f,
+                ).apply {
+                    setOnClickListener {
+                        val p = providers.firstOrNull()
+                        if (p != null) runProvider(p, query) else copy(UnitConverter.format(m.conversion.result))
+                    }
+                    setOnLongClickListener { copy(UnitConverter.format(m.conversion.result)); true }
                 }
                 is Microresult.Tracking -> ui.row(
                     ui.icon(R.drawable.search_ic_package, ui.primary),
