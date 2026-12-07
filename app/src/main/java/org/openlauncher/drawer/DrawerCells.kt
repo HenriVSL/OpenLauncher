@@ -100,7 +100,7 @@ class DrawerCells(private val context: Context, private val callbacks: DrawerCal
     /** Custom icon from the Edit dialog, else the same preview as desktop folders (Folder icon settings). */
     fun folderIcon(folder: DrawerFolder): Drawable =
         folder.icon?.let { icons.resolveRef(it) }
-            ?: FolderIcons.drawableFor(context, folder.apps.take(FolderMath.MAX_PREVIEW).map { icons.get(it.key) })
+            ?: FolderIcons.drawableFor(context, folder.apps.take(FolderMath.MAX_PREVIEW).map { icons.get(it.key) }, colors.field)
 
     fun bindFolder(v: IconView, folder: DrawerFolder) {
         BadgeBinder.unbind(v)

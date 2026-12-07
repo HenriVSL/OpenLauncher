@@ -204,7 +204,7 @@ object DrawerFolderActions {
         val store = DrawerGroupStore.get(launcher)
         var icon = folder.icon
         fun drawable(ref: String?): Drawable = ref?.let { launcher.app.icons.resolveRef(it) }
-            ?: FolderIcons.drawableFor(launcher, folder.apps.take(FolderMath.MAX_PREVIEW).map { launcher.app.icons.get(it.key) })
+            ?: FolderIcons.drawableFor(launcher, folder.apps.take(FolderMath.MAX_PREVIEW).map { launcher.app.icons.get(it.key) }, style.colors.container)
 
         val content = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL

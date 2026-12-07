@@ -143,17 +143,27 @@ object FolderIcons {
      * current Folder icon appearance settings. For folders that are not layout items, such as
      * drawer folders.
      */
-    fun drawableFor(context: Context, icons: List<Drawable>): Drawable =
-        FolderPreviewDrawable(icons.take(FolderMath.MAX_PREVIEW), FolderIconStyle.from(context))
+    /**
+     * [plate] replaces the default translucent white background (made for wallpapers) when the icon
+     * sits on an opaque surface such as the drawer or the search window, unless the background
+     * follows the folder window colour.
+     */
+    fun drawableFor(context: Context, icons: List<Drawable>, plate: Int? = null): Drawable =
+        FolderPreviewDrawable(icons.take(FolderMath.MAX_PREVIEW), styleOn(context, plate))
+
+    private fun styleOn(context: Context, plate: Int?): FolderIconStyle {
+        val st = FolderIconStyle.from(context)
+        return if (plate == null || context.app.prefs[Prefs.FOLDER_MATCH_WINDOW]) st else st.copy(background = plate)
+    }
 
     /** The folder's icon drawable: its custom icon if set, else the content preview. */
-    fun previewDrawable(launcher: Launcher, folderId: Long): Drawable {
+    fun previewDrawable(launcher: Launcher, folderId: Long, plate: Int? = null): Drawable {
         val app = launcher.app
         val folder = app.layout.get(folderId)
         folder?.customIcon?.let { ref -> app.icons.resolveRef(ref)?.let { return it } }
         val contents = app.layout.folderContents(folderId)
         val icons = contents.take(FolderMath.MAX_PREVIEW).map { app.icons.getForItem(it) }
-        return FolderPreviewDrawable(icons, FolderIconStyle.from(launcher))
+        return FolderPreviewDrawable(icons, styleOn(launcher, plate))
     }
 
     /** Everything that changes how a folder icon looks; used to skip redundant rebinds. */
