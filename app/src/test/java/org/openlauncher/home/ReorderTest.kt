@@ -223,3 +223,23 @@ class ReorderTest {
         assertEquals(values.size, values.toSet().size)
     }
 }
+
+class SubgridSnapTest {
+    @Test fun wholeCellsWithoutSubgrid() {
+        val occ = GridOccupancy(4, 4, subgrid = false)
+        assertEquals(GridRect(2, 0, 1, 1), occ.snapPoint(1.1f, -0.4f, 1, 1))
+        assertEquals(GridRect(2, 2, 1, 1), occ.snapPoint(2.9f, 2.4f, 1, 1))
+    }
+
+    @Test fun halfCellsWithSubgridButWholeCellsFavoured() {
+        val occ = GridOccupancy(4, 4, subgrid = true)
+        // Near a whole cell (within 0.3 cells): whole cell.
+        assertEquals(GridRect(2, 2, 1, 1), occ.snapPoint(2.5f, 1.5f, 1, 1))
+        // Close to the half: half cell.
+        assertEquals(GridRect(3, 3, 1, 1), occ.snapPoint(3.1f, 2.8f, 1, 1))
+        // Clamped inside the grid (a 1x1 tops out at unit 6).
+        assertEquals(GridRect(6, 0, 1, 1), occ.snapPoint(7.2f, -3f, 1, 1))
+        // Widgets snap the same way with their span.
+        assertEquals(GridRect(1, 0, 2, 2), occ.snapPoint(1f, 0.2f, 2, 2))
+    }
+}

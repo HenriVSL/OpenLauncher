@@ -25,11 +25,12 @@ class WallpaperZoom(private val view: View) {
     private val sources = HashMap<String, Float>()
     private var current = 0f
     private var anim: ValueAnimator? = null
+    private var animTarget = 0f
 
     /** Sets one source's zoom (0 = none, 1 = fully zoomed out) and moves towards the strongest. */
     fun set(source: String, zoom: Float, animate: Boolean = true) {
         val z = zoom.coerceIn(0f, 1f)
-        if (sources[source] == z) return
+        if ((sources[source] ?: 0f) == z) return
         if (z == 0f) sources.remove(source) else sources[source] = z
         update(animate)
     }
@@ -38,9 +39,11 @@ class WallpaperZoom(private val view: View) {
 
     private fun update(animate: Boolean) {
         val t = target
+        if (anim?.isRunning == true && animTarget == t && animate) return
         anim?.cancel()
         if (!animate || !animationsEnabled || view.windowToken == null) { applyNow(t); return }
         if (t == current) return
+        animTarget = t
         anim = ValueAnimator.ofFloat(current, t).apply {
             duration = 280
             interpolator = DecelerateInterpolator()

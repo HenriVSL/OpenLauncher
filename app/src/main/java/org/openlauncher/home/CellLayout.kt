@@ -96,18 +96,31 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
     fun slotUnit(x: Float, y: Float) = if (vertical) unitY(y) else unitX(x)
 
     /** Largest icon size (px) that fits a cell, label included when shown. */
-    fun maxIconPx(): Int {
+    fun maxIconPx(withLabel: Boolean = labelsShown): Int {
         if (width == 0) return Int.MAX_VALUE
-        val label = if (labelsShown) (20 * dp).toInt() else 0
+        val label = if (withLabel) (20 * dp).toInt() else 0
         return min(cellWidth - 4 * dp, cellHeight - label - 4 * dp).toInt().coerceAtLeast((16 * dp).toInt())
     }
 
-    /** Applies [LayoutParams.iconPercent] capped to what fits the current cell size. */
+    /** Icons whose label this page hid because the cells are too short (landscape). */
+    private val labelHidden = HashSet<View>()
+
+    /**
+     * Applies [LayoutParams.iconPercent] capped to what fits the current cell size. When short
+     * cells (a phone in landscape) would shrink an icon below three quarters of its size just to
+     * keep the label, the label goes instead (as Launcher3 does), and comes back when room returns.
+     */
     fun fitIcon(v: View) {
         val iv = v as? IconView ?: return
         val lp = v.layoutParams as? LayoutParams ?: return
-        val maxPx = maxIconPx()
         val wanted = iv.baseIconSizePx * lp.iconPercent / 100
+        val wantsLabel = iv.showLabel || v in labelHidden
+        if (wantsLabel && width > 0) {
+            val hide = maxIconPx(true) < wanted * 0.75f && maxIconPx(false) > maxIconPx(true)
+            if (hide && iv.showLabel) { iv.showLabel = false; labelHidden += v }
+            else if (!hide && v in labelHidden) { iv.showLabel = true; labelHidden -= v }
+        }
+        val maxPx = maxIconPx(iv.showLabel)
         val pct = if (wanted > maxPx) maxPx * 100 / iv.baseIconSizePx else lp.iconPercent
         if (iv.iconScalePercent != pct) iv.iconScalePercent = pct
     }
@@ -127,6 +140,8 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
+        // Someone re-showed a label this page hid (a folder icon rebinding itself): hide it again.
+        for (v in labelHidden) if ((v as? IconView)?.showLabel == true) post { fitIcon(v) }
         val cw = (w - paddingLeft - paddingRight).toFloat() / shownColumns
         val ch = (h - paddingTop - paddingBottom).toFloat() / shownRows
         for (i in 0 until childCount) {
@@ -272,6 +287,7 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
 
     override fun onViewRemoved(child: View) {
         super.onViewRemoved(child)
+        labelHidden.remove(child)
         val shifted = shifts.remove(child) != null
         val held = holds.remove(child) != null
         val wasMoved = shifted || held

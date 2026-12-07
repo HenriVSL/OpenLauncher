@@ -30,7 +30,6 @@ import org.openlauncher.util.AppActions
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 
 /**
  * Drag and drop onto the home screen. Tracks the finger through [Launcher.touchInterceptor]
@@ -398,9 +397,8 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         val occ = Placement.desktopOccupancy(items, page, c.columns, c.rows, c.subgrid)
         val fx = ux - spanX
         val fy = uy - spanY
-        // Subgrid: snap to the nearest half cell; otherwise to whole cells.
-        val proposed = if (c.subgrid) occ.snap(fx.roundToInt(), fy.roundToInt(), spanX, spanY)
-        else occ.snap((fx / 2f).roundToInt() * 2, (fy / 2f).roundToInt() * 2, spanX, spanY)
+        // Subgrid: snap to the nearest half cell (whole cells favoured); otherwise to whole cells.
+        val proposed = occ.snapPoint(fx, fy, spanX, spanY)
         var centreOwner = 0L
         if (mergeable && allowFolder) {
             val o = occ.ownerAt(floor(ux).toInt(), floor(uy).toInt())

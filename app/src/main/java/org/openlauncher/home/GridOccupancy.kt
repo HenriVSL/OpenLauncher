@@ -132,6 +132,26 @@ class GridOccupancy(val columns: Int, val rows: Int, val subgrid: Boolean = fals
         return best
     }
 
+    /**
+     * Snaps a fractional top-left (in units, e.g. from the drag position) to the grid. Without
+     * subgrid: the nearest whole cell. With subgrid: the nearest half cell, but whole cells keep a
+     * wider catch zone (a half-cell offset needs the item placed within 0.2 cells of it), so a
+     * roughly aimed drop does not land a quarter cell off by accident. Clamped inside the grid.
+     */
+    fun snapPoint(fx: Float, fy: Float, spanX: Int, spanY: Int): GridRect {
+        fun axis(f: Float): Int {
+            if (!subgrid) return Math.round(f / 2f) * 2
+            val base = Math.floor(f / 2.0).toInt() * 2
+            val frac = f - base
+            return when {
+                frac < 0.6f -> base
+                frac > 1.4f -> base + 2
+                else -> base + 1
+            }
+        }
+        return snap(axis(fx), axis(fy), spanX, spanY)
+    }
+
     /** Snaps a proposed top-left unit to the grid: whole cells unless subgrid, clamped inside. */
     fun snap(ux: Int, uy: Int, spanX: Int, spanY: Int): GridRect {
         val sx = spanX.coerceIn(1, columns)
