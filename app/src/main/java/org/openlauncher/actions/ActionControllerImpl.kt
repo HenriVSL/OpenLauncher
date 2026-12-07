@@ -86,7 +86,7 @@ class ActionControllerImpl(private val launcher: Launcher) : ActionController {
         val user = launcher.app.apps.userFor(v.userSerial) ?: return false
         return try {
             launcher.getSystemService(LauncherApps::class.java)
-                .startShortcut(v.packageName, v.shortcutId, source?.let { AppActions.boundsOf(it) }, null, user)
+                .startShortcut(v.packageName, v.shortcutId, source?.let { AppActions.boundsOf(it) }, AppActions.launchOptions(launcher, source)?.toBundle(), user)
             launcher.app.usage.recordLaunch(org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(v.packageName, v.shortcutId))
             true
         } catch (e: Exception) {

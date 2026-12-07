@@ -195,7 +195,7 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
     private fun bindBadge(iv: IconView, item: LayoutItem) {
         when {
             item.type == ItemType.APP || item.type == ItemType.DEEP_SHORTCUT -> BadgeBinder.bind(iv, item)
-            InternalActionUri.parse(item.intentUri) == LauncherAction.APP_DRAWER.id -> BadgeBinder.bindAll(iv)
+            InternalActionUri.parse(item.intentUri).let { it == LauncherAction.APP_DRAWER.id || it == LauncherAction.ICON.id } -> BadgeBinder.bindAll(iv)
         }
     }
 

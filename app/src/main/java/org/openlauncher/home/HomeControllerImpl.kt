@@ -503,7 +503,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         val user = app.apps.userFor(key.userSerial) ?: return
         val ok = runCatching {
             launcher.getSystemService(LauncherApps::class.java)
-                .startShortcut(key.component.packageName, id, AppActions.boundsOf(view), null, user)
+                .startShortcut(key.component.packageName, id, AppActions.boundsOf(view), AppActions.launchOptions(launcher, view)?.toBundle(), user)
             app.usage.recordLaunch(org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(key.component.packageName, id))
         }.isSuccess
         if (ok) onLaunching() else Toast.makeText(launcher, "Can't open shortcut", Toast.LENGTH_SHORT).show()

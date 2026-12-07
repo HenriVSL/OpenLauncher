@@ -33,7 +33,7 @@ object FolderActions {
                 val user = launcher.app.apps.userFor(key.userSerial) ?: return
                 runCatching {
                     launcher.getSystemService(LauncherApps::class.java)
-                        .startShortcut(key.component.packageName, id, source?.let { AppActions.boundsOf(it) }, null, user)
+                        .startShortcut(key.component.packageName, id, source?.let { AppActions.boundsOf(it) }, source?.let { AppActions.launchOptions(it.context, it)?.toBundle() }, user)
                     launcher.app.usage.recordLaunch(Shortcuts.usageKey(key.component.packageName, id))
                 }
             }
