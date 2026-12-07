@@ -13,7 +13,10 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.widget.Toast
 import org.openlauncher.R
+import org.openlauncher.Launcher
+import org.openlauncher.actions.ActionLabels
 import org.openlauncher.actions.ActionPickerActivity
+import org.openlauncher.icons.IconPicker
 import org.openlauncher.actions.LauncherAction
 import org.openlauncher.app
 import org.openlauncher.model.AppKey
@@ -104,10 +107,11 @@ class ShortcutItemFactory(private val context: Activity, private val starter: Re
     private val app = context.app
 
     fun create(kind: String, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) {
-        val store: (LayoutItem?) -> Unit = { item -> onResult(item?.let { app.layout.add(it) }) }
+        val add: (LayoutItem?) -> LayoutItem? = { item -> item?.let { app.layout.add(it) }.also(onResult) }
+        val store: (LayoutItem?) -> Unit = { add(it) }
         when {
             kind == BuiltInKinds.SEARCH_BAR -> store(ShortcutItems.at(placement, ItemType.SEARCH_WIDGET))
-            kind == BuiltInKinds.LAUNCHER_ACTION -> pickLauncherAction(placement, store)
+            kind == BuiltInKinds.LAUNCHER_ACTION -> pickLauncherAction(placement, add)
             kind == BuiltInKinds.ACTIVITY -> pickActivity(placement, store)
             kind == BuiltInKinds.APPS_OR_FOLDER -> pickAppOrFolder(placement, store)
             kind.startsWith(BuiltInKinds.CREATE_SHORTCUT_PREFIX) -> createLegacy(kind.removePrefix(BuiltInKinds.CREATE_SHORTCUT_PREFIX), placement, store)
@@ -120,7 +124,8 @@ class ShortcutItemFactory(private val context: Activity, private val starter: Re
 
     // ---- Launcher action ----
 
-    private fun pickLauncherAction(placement: LayoutItem, done: (LayoutItem?) -> Unit) {
+    /** [done] stores the item (null = cancelled) and returns the stored copy. */
+    private fun pickLauncherAction(placement: LayoutItem, done: (LayoutItem?) -> LayoutItem?) {
         val intent = Intent(context, ActionPickerActivity::class.java)
             .putExtra(ActionPickerActivity.EXTRA_TITLE, context.getString(R.string.widgets_builtin_launcher_action))
         try {
@@ -128,6 +133,10 @@ class ShortcutItemFactory(private val context: Activity, private val starter: Re
                 val value = data?.getStringExtra(ActionPickerActivity.EXTRA_VALUE)
                 if (code != Activity.RESULT_OK || value.isNullOrEmpty() || value == LauncherAction.NONE.id) {
                     done(null)
+                    return@startForResult
+                }
+                if (value == LauncherAction.ICON.id) {
+                    createIconButton(placement, value, done)
                     return@startForResult
                 }
                 val label = data.getStringExtra(ActionPickerActivity.EXTRA_LABEL)
@@ -144,6 +153,31 @@ class ShortcutItemFactory(private val context: Activity, private val starter: Re
         } catch (e: ActivityNotFoundException) {
             done(null)
         }
+    }
+
+    /**
+     * Launcher action Icon: a drawer button with an icon of the user's choice. The button is stored
+     * right away with the built-in apps icon (the icon picker can't report a cancel), then the
+     * picker replaces that icon with the chosen one.
+     */
+    private fun createIconButton(placement: LayoutItem, value: String, done: (LayoutItem?) -> LayoutItem?) {
+        val defaultIcon = builtInIconFile(R.drawable.widgets_ic_apps)
+        val stored = done(
+            ShortcutItems.at(placement, ItemType.INTENT_SHORTCUT).copy(
+                title = context.getString(ActionLabels.labelRes(LauncherAction.APP_DRAWER)),
+                intentUri = InternalActionUri.intentUri(value, context.packageName),
+                customIcon = defaultIcon,
+            )
+        ) ?: return
+        val launcher = context as? Launcher ?: return
+        IconPicker(launcher, null) { ref ->
+            if (ref == null) return@IconPicker // Reset: keep the default icon
+            val latest = app.layout.get(stored.id) ?: return@IconPicker
+            app.layout.update(latest.copy(customIcon = ref))
+            if (defaultIcon != null && latest.customIcon == defaultIcon && ref != defaultIcon) {
+                java.io.File(IconFileStore.dir(context), defaultIcon.removePrefix("file:")).delete()
+            }
+        }.show()
     }
 
     // ---- Activity ----

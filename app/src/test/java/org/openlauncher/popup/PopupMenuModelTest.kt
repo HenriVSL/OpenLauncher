@@ -98,4 +98,28 @@ class PopupMenuModelTest {
         assertEquals("My_App-1.0.apk", AppSystemActions.sanitize("My App-1.0.apk"))
         assertEquals("a_b_c.apk", AppSystemActions.sanitize("a/b:c.apk"))
     }
+
+    @Test
+    fun shortcutToggleFollowsHomeForFoldersAndDrawerForSearch() {
+        for (s in listOf(Surface.DESKTOP, Surface.DOCK, Surface.FOLDER)) {
+            assertTrue(PopupMenuModel.showsShortcuts(s, homeShortcuts = true, drawerShortcuts = false))
+            assertFalse(PopupMenuModel.showsShortcuts(s, homeShortcuts = false, drawerShortcuts = true))
+        }
+        for (s in listOf(Surface.DRAWER, Surface.SEARCH)) {
+            assertTrue(PopupMenuModel.showsShortcuts(s, homeShortcuts = false, drawerShortcuts = true))
+            assertFalse(PopupMenuModel.showsShortcuts(s, homeShortcuts = true, drawerShortcuts = false))
+        }
+    }
+
+    @Test
+    fun lockedLayoutDropsRemoveResizeAndReplace() {
+        val app = PopupMenuModel.forApp(Surface.DESKTOP, hasShortcuts = true, hasWidgets = true, toggles = noExtras)
+        assertEquals(listOf(WIDGETS, APP_INFO, EDIT), PopupMenuModel.applyLock(app, locked = true).iconRow)
+        assertEquals(app, PopupMenuModel.applyLock(app, locked = false))
+        val widget = PopupMenuModel.applyLock(PopupMenuModel.forWidget(canResize = true), locked = true)
+        assertEquals(listOf(PopupAction.CUSTOM_COLOR, APP_INFO, PopupAction.PADDING), widget.textList)
+        val bar = PopupMenuModel.applyLock(PopupMenuModel.forSearchBar(inLayout = true), locked = true)
+        assertEquals(listOf(PopupAction.WIDGET_SETTINGS), bar.textList)
+        assertEquals(listOf(EDIT), PopupMenuModel.applyLock(PopupMenuModel.forShortcut(hasApp = false), locked = true).textList)
+    }
 }

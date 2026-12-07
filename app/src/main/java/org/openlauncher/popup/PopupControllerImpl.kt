@@ -20,6 +20,8 @@ import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.folder.FolderActions
+import org.openlauncher.integrations.IntegrationSearchSource
+import org.openlauncher.settings.SettingsExtraPrefs
 import org.openlauncher.model.AppInfo
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
@@ -62,7 +64,7 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
             }
             ItemType.DEEP_SHORTCUT, ItemType.INTENT_SHORTCUT -> {
                 val key = item.appKey?.takeIf { item.type == ItemType.DEEP_SHORTCUT }
-                val spec = PopupMenuModel.forShortcut(hasApp = key != null)
+                val spec = PopupMenuModel.applyLock(PopupMenuModel.forShortcut(hasApp = key != null), locked)
                 show(anchor, null, emptyList(), spec.textList.map { a ->
                     entry(a) {
                         when (a) {
@@ -83,13 +85,25 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
 
     private fun showAppPopup(key: AppKey, user: UserHandle, label: String, item: LayoutItem?, anchor: View, surface: Surface) {
         val pkg = key.component.packageName
-        val shortcuts = Shortcuts.forApp(launcher, pkg, key.component, user)
-        val widgets = if (shortcuts.isNotEmpty()) Shortcuts.widgetsFor(launcher, pkg, user) else emptyList()
+        // Popup menu -> App shortcuts toggle of the surface's tab; covers Sesame shortcuts too.
+        val wantShortcuts = PopupMenuModel.showsShortcuts(
+            surface, app.prefs[SettingsExtraPrefs.POPUP_HOME_SHORTCUTS], app.prefs[SettingsExtraPrefs.POPUP_DRAWER_SHORTCUTS],
+        )
+        val shortcuts = if (wantShortcuts) Shortcuts.forApp(launcher, pkg, key.component, user) else emptyList()
+        val sesame = if (wantShortcuts) {
+            IntegrationSearchSource.get(launcher).forApp(pkg, maxOf(SESAME_MIN_ROWS, Shortcuts.MAX_IN_POPUP - shortcuts.size))
+        } else emptyList()
+        val hasShortcuts = shortcuts.isNotEmpty() || sesame.isNotEmpty()
+        val widgets = if (hasShortcuts) Shortcuts.widgetsFor(launcher, pkg, user) else emptyList()
         val ai = runCatching { launcher.packageManager.getApplicationInfo(pkg, 0) }.getOrNull()
         val isSystem = ai != null && (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
-        val spec = PopupMenuModel.forApp(
-            surface, shortcuts.isNotEmpty(), widgets.isNotEmpty(), toggles(surface),
-            inLayout = item != null, isSystemApp = isSystem,
+        val isLocked = locked
+        val spec = PopupMenuModel.applyLock(
+            PopupMenuModel.forApp(
+                surface, hasShortcuts, widgets.isNotEmpty(), toggles(surface),
+                inLayout = item != null, isSystemApp = isSystem,
+            ),
+            isLocked,
         )
         val hidden = app.hiddenApps.isHidden(key)
         fun run(a: PopupAction) {
@@ -118,10 +132,18 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
                 label = (info.shortLabel ?: info.longLabel ?: info.id).toString(),
                 icon = Shortcuts.icon(launcher, info),
                 onClick = { v -> dismiss(); Shortcuts.start(launcher, info, v) },
-                onDrag = { v, x, y ->
+                // Lock layout blocks pinning to the desktop, so no drag handle.
+                onDrag = if (isLocked) null else { v, x, y ->
                     launcher.drag.startDrag(DragPayload.Shortcut(info), v, x, y, surface)
                     dismissPopup(animate = false)
                 },
+            )
+        } + sesame.map { hit ->
+            ShortcutEntry(
+                label = hit.title,
+                icon = hit.icon,
+                onClick = { v -> dismiss(); hit.launch(launcher, v) },
+                onDrag = null,
             )
         }
         val header = if (app.prefs[Prefs.BADGES_ENABLED] && app.prefs[Prefs.BADGES_IN_POPUP]) {
@@ -131,7 +153,7 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
     }
 
     override fun showForFolder(folder: LayoutItem, anchor: View) {
-        val entries = PopupMenuModel.forFolder().textList.map { a ->
+        val entries = PopupMenuModel.applyLock(PopupMenuModel.forFolder(), locked).textList.map { a ->
             entry(a) {
                 when (a) {
                     PopupAction.REMOVE -> UndoBar.remove(launcher, folder)
@@ -146,7 +168,7 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
     }
 
     override fun showForSearchBar(item: LayoutItem?, anchor: View) {
-        val entries = PopupMenuModel.forSearchBar(inLayout = item != null).textList.map { a ->
+        val entries = PopupMenuModel.applyLock(PopupMenuModel.forSearchBar(inLayout = item != null), locked).textList.map { a ->
             entry(a) {
                 when (a) {
                     PopupAction.REPLACE -> launcher.widgets.replaceSearchBar(item)
@@ -169,7 +191,7 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
         } else null
         val pkg = provider?.packageName ?: item.appKey?.component?.packageName
         val padded = launcher.widgets.isPaddingEnabled(item)
-        val actions = PopupMenuModel.forWidget(canResize = true).textList.filter {
+        val actions = PopupMenuModel.applyLock(PopupMenuModel.forWidget(canResize = true), locked).textList.filter {
             when (it) {
                 PopupAction.APP_INFO -> pkg != null
                 PopupAction.CUSTOM_COLOR -> item.type == ItemType.WIDGET
@@ -248,6 +270,9 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
         AppActions.startIntent(launcher, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)))
     }
 
+    /** Lock layout (Home -> Advanced): no Remove/Resize/Replace and no drag-to-pin. */
+    private val locked: Boolean get() = app.prefs[Prefs.HOME_LOCK_LAYOUT]
+
     private fun toggles(surface: Surface): PopupToggles {
         val p = app.prefs
         return if (PopupMenuModel.isHomeSurface(surface)) PopupToggles(
@@ -260,6 +285,9 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
     }
 
     companion object {
+        /** Sesame rows shown even when the app already fills the popup with its own shortcuts. */
+        private const val SESAME_MIN_ROWS = 2
+
         fun labelAndIcon(a: PopupAction): Pair<Int, Int> = when (a) {
             PopupAction.REMOVE -> R.string.popup_remove to R.drawable.popup_ic_remove
             PopupAction.UNINSTALL -> R.string.popup_uninstall to R.drawable.popup_ic_uninstall

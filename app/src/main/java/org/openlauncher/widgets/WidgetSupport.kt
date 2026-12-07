@@ -32,10 +32,14 @@ object BuiltInKinds {
  * Keys this package stores in [org.openlauncher.model.LayoutItem.extras] for widgets:
  *  - "padding": false drops the widget's built-in padding (default true)
  *  - "managed": true when the widget follows the launcher colour theme (Custom color sheet)
+ *  - "color_seed", "color_accent1" … "color_neutral2": Custom color overrides when not managed
+ *    (ARGB, 0 or absent = unset); see [WidgetColorSpec]
  */
 object WidgetExtras {
     const val PADDING = "padding"
     const val MANAGED = "managed"
+    const val COLOR_SEED = "color_seed"
+    private fun slotKey(slot: WidgetColorSlot) = "color_" + slot.key
 
     private fun obj(extras: String?): JSONObject =
         extras?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
@@ -44,6 +48,25 @@ object WidgetExtras {
     fun withPadding(extras: String?, enabled: Boolean): String = obj(extras).put(PADDING, enabled).toString()
     fun isManaged(extras: String?): Boolean = obj(extras).optBoolean(MANAGED, false)
     fun withManaged(extras: String?, managed: Boolean): String = obj(extras).put(MANAGED, managed).toString()
+
+    fun colorSpec(extras: String?): WidgetColorSpec {
+        val o = obj(extras)
+        return WidgetColorSpec(
+            managed = o.optBoolean(MANAGED, false),
+            seed = o.optInt(COLOR_SEED, 0),
+            slots = WidgetColorSlot.entries.associateWith { o.optInt(slotKey(it), 0) }.filterValues { it != 0 },
+        )
+    }
+
+    fun withColorSpec(extras: String?, spec: WidgetColorSpec): String {
+        val o = obj(extras).put(MANAGED, spec.managed)
+        if (spec.seed != 0) o.put(COLOR_SEED, spec.seed) else o.remove(COLOR_SEED)
+        for (slot in WidgetColorSlot.entries) {
+            val c = spec.slots[slot] ?: 0
+            if (c != 0) o.put(slotKey(slot), c) else o.remove(slotKey(slot))
+        }
+        return o.toString()
+    }
 }
 
 /**

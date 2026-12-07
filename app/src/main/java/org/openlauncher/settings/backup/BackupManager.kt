@@ -19,6 +19,7 @@ import org.openlauncher.icons.IconOverrides
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.widgets.WidgetRestore
 import java.io.File
 
 /** FileProvider subclass so its manifest entry cannot clash with another feature's provider. */
@@ -197,15 +198,22 @@ class BackupManager(context: Context) {
         icons = BackupArchive.iconEntries(entries),
     )
 
-    /** Rolls back to [r]. Main thread. */
-    fun restore(r: Restorable) {
+    /**
+     * Rolls back to [r]. Widget ids are re-validated for this device and re-bound where needed
+     * ([WidgetRestore.rebindRestored]). Returns how many widgets need to be set up again by
+     * tapping their placeholder. Main thread.
+     */
+    fun restore(r: Restorable): Int {
+        var widgetsNeedSetup = 0
         r.settings?.let {
             applySettings(it, clearFirst = true)
             applyExtraFiles(r.files, clearFirst = true)
         }
         r.items?.let {
+            val rebound = WidgetRestore.rebindRestored(ctx, it.map(BackupMapper::toLayout), app.layout.items.value)
+            widgetsNeedSetup = rebound.needSetup
             app.layout.clear()
-            app.layout.restore(it.map(BackupMapper::toLayout))
+            app.layout.restore(rebound.items)
         }
         if (app.layout.isEmpty) app.prefs.edit().putBoolean(Prefs.HOME_NEEDS_DEFAULT_LAYOUT.key, true).commit()
         r.usage?.let { writeTyped(usagePrefs, it, clearFirst = true) }
@@ -217,6 +225,7 @@ class BackupManager(context: Context) {
             f.writeBytes(bytes)
         }
         app.icons.invalidate()
+        return widgetsNeedSetup
     }
 
     /** Clears all customisation: settings, layout and custom icons. Usage history is kept. Main thread. */

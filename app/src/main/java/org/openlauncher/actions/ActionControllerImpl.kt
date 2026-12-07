@@ -55,10 +55,10 @@ class ActionControllerImpl(private val launcher: Launcher) : ActionController {
 
     private fun runBuiltin(action: LauncherAction): Boolean = when (action) {
         LauncherAction.NONE, LauncherAction.JUMP_TO_PAGE -> false
-        // An Icon binding only gives a dock/desktop button its look; it has no action of its own.
-        LauncherAction.ICON -> false
+        // Icon is a drawer button with a chosen icon (picked when the shortcut is created); as a
+        // gesture binding it behaves like App drawer.
+        LauncherAction.ICON, LauncherAction.APP_DRAWER -> { launcher.drawer.open(); true }
         LauncherAction.FEED -> launcher.feed.toggle()
-        LauncherAction.APP_DRAWER -> { launcher.drawer.open(); true }
         LauncherAction.EXPAND_NOTIFICATIONS -> SystemActions.expandNotifications(launcher)
         LauncherAction.EXPAND_QUICK_SETTINGS -> SystemActions.expandQuickSettings(launcher)
         LauncherAction.RECENT_APPS -> SystemActions.recentApps(launcher)

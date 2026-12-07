@@ -35,6 +35,17 @@ object PopupMenuModel {
     /** Home-tab toggles apply to desktop, dock and folder windows; Drawer-tab to drawer and search. */
     fun isHomeSurface(surface: Surface) = surface == Surface.DESKTOP || surface == Surface.DOCK || surface == Surface.FOLDER
 
+    /** Popup menu → App shortcuts section toggle for [surface] (folder apps follow Home, search follows Drawer). */
+    fun showsShortcuts(surface: Surface, homeShortcuts: Boolean, drawerShortcuts: Boolean): Boolean =
+        if (isHomeSurface(surface)) homeShortcuts else drawerShortcuts
+
+    /** Actions that change the desktop layout; Lock layout (Home → Advanced) hides them. */
+    private val LAYOUT_EDITS = setOf(PopupAction.REMOVE, PopupAction.RESIZE, PopupAction.REPLACE)
+
+    /** [spec] without Remove / Resize / Replace when the home layout is [locked]. */
+    fun applyLock(spec: PopupSpec, locked: Boolean): PopupSpec =
+        if (!locked) spec else PopupSpec(spec.iconRow - LAYOUT_EDITS, spec.textList - LAYOUT_EDITS)
+
     /**
      * Popup for an app (or an app icon in the layout).
      *

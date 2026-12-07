@@ -28,12 +28,15 @@ import kotlin.math.hypot
 /** One tappable popup entry. */
 class PopupEntry(val label: String, val icon: Int, val onClick: (View) -> Unit)
 
-/** One app-shortcut row: tap runs it, dragging the handle (or long-press) pins it. */
+/**
+ * One app-shortcut row: tap runs it, dragging the handle (or long-press) pins it. A null [onDrag]
+ * (layout locked, or a shortcut that can't be pinned) shows the row without a drag handle.
+ */
 class ShortcutEntry(
     val label: String,
     val icon: Drawable?,
     val onClick: (View) -> Unit,
-    val onDrag: (View, Float, Float) -> Unit,
+    val onDrag: ((View, Float, Float) -> Unit)?,
 )
 
 /**
@@ -174,6 +177,12 @@ class PopupContainer(private val launcher: Launcher, private val onDismissed: ()
             setPadding(style.dp(14), 0, style.dp(8), 0)
         }
         row.addView(label, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.setOnClickListener { e.onClick(it) }
+        val onDrag = e.onDrag
+        if (onDrag == null) {
+            row.setPadding(style.dp(16), 0, style.dp(16), 0)
+            return row
+        }
         val handle = ImageView(launcher).apply {
             setImageResource(org.openlauncher.R.drawable.popup_ic_drag)
             imageTintList = ColorStateList.valueOf(style.onSurfaceVariant)
@@ -181,11 +190,10 @@ class PopupContainer(private val launcher: Launcher, private val onDismissed: ()
             contentDescription = context.getString(org.openlauncher.R.string.popup_drag_to_pin)
         }
         row.addView(handle, LinearLayout.LayoutParams(style.dp(44), style.dp(44)))
-        row.setOnClickListener { e.onClick(it) }
         row.setOnLongClickListener { false }
         // Dragging the handle starts a pin drag right away; the row itself needs a long-press first.
-        handle.setOnTouchListener(DragStarter(armed = true) { x, y -> e.onDrag(icon, x, y) })
-        row.setOnTouchListener(DragStarter(armed = false) { x, y -> e.onDrag(icon, x, y) })
+        handle.setOnTouchListener(DragStarter(armed = true) { x, y -> onDrag(icon, x, y) })
+        row.setOnTouchListener(DragStarter(armed = false) { x, y -> onDrag(icon, x, y) })
         return row
     }
 
