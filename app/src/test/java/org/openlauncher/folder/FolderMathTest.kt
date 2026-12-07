@@ -71,8 +71,8 @@ class FolderMathTest {
     @Test
     fun previewSlotsStayInsideTheIcon() {
         for (layout in FolderIconLayout.entries) {
-            for (n in 0..6) {
-                val slots = FolderMath.previewSlots(layout, n)
+            for (n in 0..6) for (square in listOf(false, true)) {
+                val slots = FolderMath.previewSlots(layout, n, square)
                 assertTrue("$layout $n count", slots.size <= minOf(n, FolderMath.MAX_PREVIEW))
                 if (n > 0) assertTrue("$layout $n non-empty", slots.isNotEmpty())
                 for (s in slots) {
@@ -88,11 +88,28 @@ class FolderMathTest {
 
     @Test
     fun gridPreviewDoesNotOverlap() {
-        val s = FolderMath.previewSlots(FolderIconLayout.GRID, 4)
-        for (i in s.indices) for (j in i + 1 until s.size) {
-            val dx = kotlin.math.abs(s[i].cx - s[j].cx); val dy = kotlin.math.abs(s[i].cy - s[j].cy)
-            assertTrue(dx >= s[i].size || dy >= s[i].size)
+        for (n in 2..4) for (square in listOf(false, true)) {
+            val s = FolderMath.previewSlots(FolderIconLayout.GRID, n, square)
+            for (i in s.indices) for (j in i + 1 until s.size) {
+                val dx = kotlin.math.abs(s[i].cx - s[j].cx); val dy = kotlin.math.abs(s[i].cy - s[j].cy)
+                assertTrue("$n $square", dx >= s[i].size || dy >= s[i].size)
+            }
         }
+    }
+
+    @Test
+    fun gridPreviewFillsSmallFoldersAndSquareShapes() {
+        // Two items sit on the middle line, not in an otherwise empty top half.
+        val two = FolderMath.previewSlots(FolderIconLayout.GRID, 2)
+        assertTrue(two.all { it.cy == 0.5f })
+        // A lone item is centred and larger than a grid quarter.
+        val one = FolderMath.previewSlots(FolderIconLayout.GRID, 1).single()
+        assertEquals(0.5f, one.cx, 0f); assertEquals(0.5f, one.cy, 0f)
+        assertTrue(one.size > two[0].size)
+        // Square backgrounds use their corners: bigger previews than on a circle.
+        val round = FolderMath.previewSlots(FolderIconLayout.GRID, 4)
+        val square = FolderMath.previewSlots(FolderIconLayout.GRID, 4, squareShape = true)
+        assertTrue(square[0].size > round[0].size)
     }
 
     @Test

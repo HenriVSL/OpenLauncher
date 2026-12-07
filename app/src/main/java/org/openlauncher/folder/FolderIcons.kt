@@ -50,6 +50,13 @@ data class FolderIconStyle(
     val background: Int,
     val outlineColor: Int,
 ) {
+    /** Background with square-ish corners, where preview icons may spread further out. */
+    val isSquare: Boolean get() = when (shape) {
+        IconShape.ROUNDED_SQUARE, IconShape.SQUIRCLE -> true
+        IconShape.CUSTOM -> customRadiusPct < 60
+        else -> false
+    }
+
     companion object {
         fun from(context: Context): FolderIconStyle {
             val p = context.app.prefs
@@ -99,7 +106,7 @@ class FolderPreviewDrawable(private val icons: List<Drawable>, private val fs: F
         canvas.translate(b.left + (b.width() - side) / 2f + inset, b.top + (b.height() - side) / 2f + inset)
         canvas.drawPath(path, bgPaint)
         if (fs.clip) canvas.clipPath(path)
-        val slots = FolderMath.previewSlots(fs.layout, icons.size)
+        val slots = FolderMath.previewSlots(fs.layout, icons.size, fs.isSquare)
         for (i in FolderMath.drawOrder(fs.layout, icons.size)) {
             val slot = slots.getOrNull(i) ?: continue
             val d = icons[i]

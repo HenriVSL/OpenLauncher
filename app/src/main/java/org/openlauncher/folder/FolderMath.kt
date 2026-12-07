@@ -65,17 +65,26 @@ object FolderMath {
 
     /**
      * Preview slots for the first [count] items, drawn in list order (last on top). Everything stays
-     * inside the unit square.
+     * inside the unit square. [squareShape]: the background is a (rounded) square, whose corners
+     * hold the preview icons, so the grid can spread further out than on a circle.
      */
-    fun previewSlots(layout: FolderIconLayout, count: Int): List<Slot> {
+    fun previewSlots(layout: FolderIconLayout, count: Int, squareShape: Boolean = false): List<Slot> {
         val n = count.coerceIn(0, MAX_PREVIEW)
         if (n == 0) return emptyList()
         return when (layout) {
             FolderIconLayout.GRID -> {
                 // App icon bitmaps carry their own margin, so slots are generous to stay legible.
-                val s = 0.40f
-                val a = 0.29f; val b = 0.71f
-                listOf(Slot(a, a, s), Slot(b, a, s), Slot(a, b, s), Slot(b, b, s)).take(n)
+                val s = if (squareShape) 0.44f else 0.40f
+                val a = if (squareShape) 0.26f else 0.29f
+                val b = 1f - a
+                // As Launcher3: one or two items sit on the middle line, three form a triangle,
+                // so a small folder does not leave half of its icon empty.
+                when (n) {
+                    1 -> listOf(Slot(0.5f, 0.5f, s * 1.25f))
+                    2 -> listOf(Slot(a, 0.5f, s), Slot(b, 0.5f, s))
+                    3 -> listOf(Slot(a, a, s), Slot(b, a, s), Slot(0.5f, b, s))
+                    else -> listOf(Slot(a, a, s), Slot(b, a, s), Slot(a, b, s), Slot(b, b, s))
+                }
             }
             FolderIconLayout.RADIAL -> {
                 if (n == 1) return listOf(Slot(0.5f, 0.5f, 0.5f))
