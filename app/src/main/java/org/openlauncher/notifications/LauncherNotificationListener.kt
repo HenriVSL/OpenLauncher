@@ -89,7 +89,6 @@ class LauncherNotificationListener : NotificationListenerService() {
             isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0,
             isForegroundService = (n.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0,
             channelShowsBadge = canShowBadge,
-            badgeIconNone = n.badgeIconType == Notification.BADGE_ICON_NONE,
             number = n.number,
             isEmpty = title.isNullOrBlank() && text.isNullOrBlank(),
         )

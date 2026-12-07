@@ -82,6 +82,11 @@ class LauncherWidgetHostView(context: Context) : AppWidgetHostView(context) {
         }
 
     private fun applyPadding() {
+        setPaddingInternal()
+        if (width > 0 && height > 0 && appWidgetId > 0) reportSize(width, height)
+    }
+
+    private fun setPaddingInternal() {
         if (!paddingEnabled) { super.setPadding(0, 0, 0, 0); return }
         val info = appWidgetInfo
         val r = if (info != null) runCatching { getDefaultPaddingForWidget(context, info.provider, null) }.getOrNull() else null
@@ -206,9 +211,17 @@ class LauncherWidgetHostView(context: Context) : AppWidgetHostView(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w <= 0 || h <= 0 || appWidgetId <= 0) return
-        // Tell the provider the size it actually got so it can pick a responsive layout.
-        val wDp = w / density
-        val hDp = h / density
+        reportSize(w, h)
+    }
+
+    /**
+     * Tells the provider the size it actually got so it can pick a responsive layout. The API takes
+     * the content size, without our padding: reporting the full view made LineageOS Clock's Digital
+     * clock size its text for 16 dp more than it had and clip the last digit.
+     */
+    private fun reportSize(w: Int, h: Int) {
+        val wDp = maxOf(1, w - paddingLeft - paddingRight) / density
+        val hDp = maxOf(1, h - paddingTop - paddingBottom) / density
         post {
             runCatching {
                 if (Build.VERSION.SDK_INT >= 31) {

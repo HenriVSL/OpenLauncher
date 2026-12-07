@@ -15,8 +15,6 @@ data class NotificationFacts(
     val isForegroundService: Boolean,
     /** Ranking.canShowBadge(): false when the channel has setShowBadge(false) or the app's badges are off. */
     val channelShowsBadge: Boolean,
-    /** Notification.getBadgeIconType() == BADGE_ICON_NONE. */
-    val badgeIconNone: Boolean,
     /** Notification.number (0 when unset). */
     val number: Int,
     /** True when the notification has neither a title nor text (nothing to show). */
@@ -26,10 +24,15 @@ data class NotificationFacts(
 /** Badge counting rules. Counts come from StatusBarNotification data only (DESIGN.md). */
 object BadgeRules {
 
-    /** Whether a notification counts toward its app's badge (and appears in the popup's section). */
+    /**
+     * Whether a notification counts toward its app's badge (and appears in the popup's section).
+     * Notification.getBadgeIconType() is deliberately ignored: BADGE_ICON_NONE is the default for
+     * every notification whose app never called setBadgeIconType, i.e. nearly all of them (on a
+     * real phone no app badged until this was dropped). It only says which icon to show.
+     */
     fun countsTowardBadge(f: NotificationFacts): Boolean =
         !f.isGroupSummary && !f.isOngoing && !f.isForegroundService &&
-            f.channelShowsBadge && !f.badgeIconNone && !f.isEmpty
+            f.channelShowsBadge && !f.isEmpty
 
     /** The amount one counted notification adds: its number when the app set one, else 1. */
     fun weight(f: NotificationFacts): Int = if (f.number > 0) f.number else 1

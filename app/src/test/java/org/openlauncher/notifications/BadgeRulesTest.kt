@@ -13,8 +13,8 @@ class BadgeRulesTest {
 
     private fun facts(
         summary: Boolean = false, ongoing: Boolean = false, fgs: Boolean = false,
-        channel: Boolean = true, none: Boolean = false, number: Int = 0, empty: Boolean = false,
-    ) = NotificationFacts(summary, ongoing, fgs, channel, none, number, empty)
+        channel: Boolean = true, number: Int = 0, empty: Boolean = false,
+    ) = NotificationFacts(summary, ongoing, fgs, channel, number, empty)
 
     @Test fun plainNotificationCounts() {
         assertTrue(BadgeRules.countsTowardBadge(facts()))
@@ -25,7 +25,6 @@ class BadgeRulesTest {
         assertFalse(BadgeRules.countsTowardBadge(facts(ongoing = true)))
         assertFalse(BadgeRules.countsTowardBadge(facts(fgs = true)))
         assertFalse(BadgeRules.countsTowardBadge(facts(channel = false)))
-        assertFalse(BadgeRules.countsTowardBadge(facts(none = true)))
         assertFalse(BadgeRules.countsTowardBadge(facts(empty = true)))
     }
 
