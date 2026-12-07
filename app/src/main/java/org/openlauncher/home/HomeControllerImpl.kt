@@ -202,8 +202,14 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         for (item in binder.boundItems) {
             if (item.type != ItemType.SEARCH_WIDGET) continue
             val frame = binder.viewFor(item.id) as? ViewGroup ?: continue
-            (frame.getChildAt(0) as? org.openlauncher.ui.SearchBarView)?.let { SearchBarStyler.apply(it, launcher) }
+            findSearchBar(frame)?.let { SearchBarStyler.apply(it, launcher) }
         }
+    }
+
+    private fun findSearchBar(v: View): org.openlauncher.ui.SearchBarView? {
+        if (v is org.openlauncher.ui.SearchBarView) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) findSearchBar(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun addSearchWidgetIfMissing() {

@@ -100,9 +100,13 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
     // ---- hosted views ----
 
     override fun createWidgetView(item: LayoutItem): View = when (item.type) {
-        ItemType.SEARCH_WIDGET -> SearchBarView(launcher).apply {
-            SearchBarStyler.apply(this, launcher)
-            isLongClickable = true
+        // A pill of normal height centred in its cells, however tall the cells are.
+        ItemType.SEARCH_WIDGET -> FrameLayout(launcher).apply {
+            val bar = SearchBarView(launcher).apply {
+                SearchBarStyler.apply(this, launcher)
+                isLongClickable = true
+            }
+            addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, (56 * dp).toInt(), Gravity.CENTER_VERTICAL))
         }
         ItemType.WIDGET -> createHostView(item) ?: placeholder(item)
         else -> placeholder(item)
