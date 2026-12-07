@@ -1,0 +1,357 @@
+package org.openlauncher.feed
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.openlauncher.Launcher
+import org.openlauncher.app
+import org.openlauncher.data.Prefs
+import org.openlauncher.data.get
+import org.openlauncher.feed.media.MediaSources
+import org.openlauncher.settings.FeedTransition
+import org.openlauncher.settings.SettingsExtraPrefs
+
+/**
+ * Hosts the [FeedView] in [container] (a full-screen layer the Launcher stacks between home and
+ * the drawer) and drives its reveal from swipes, the FEED action, Back and Home.
+ *
+ * Transition animation (Feed settings): Page moves home ([Launcher.homeLayer]) together with the
+ * feed, Slide moves only the feed over home, Fade cross-fades the feed in.
+ */
+class FeedControllerImpl(private val launcher: Launcher, private val container: FrameLayout) : FeedController {
+
+    private val app = launcher.app
+    private val prefs = app.prefs
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val dp = launcher.resources.displayMetrics.density
+
+    /** Everything the page is built from; a change rebuilds the view. */
+    private data class Config(
+        val enabled: Boolean,
+        val night: Boolean,
+        val colors: FeedColors,
+        val columns: Int,
+        val searchKey: List<Any>,
+    )
+
+    private var config: Config? = null
+    private var feedView: FeedView? = null
+    private val _progress = MutableStateFlow(0f)
+    override val progress: StateFlow<Float> = _progress
+    private var shown = false
+    private var anim: ValueAnimator? = null
+    private var savedLightBars: Boolean? = null
+    private var rowsStale = true
+
+    override val isEnabled: Boolean get() = prefs[Prefs.FEED_ENABLED]
+    override val isOpen: Boolean get() = _progress.value > 0f
+    override val view: View? get() = feedView
+
+    private val transition: FeedTransition get() = prefs[SettingsExtraPrefs.FEED_TRANSITION]
+    private val animationsOff: Boolean get() = prefs[Prefs.LF_DISABLE_ANIMATIONS]
+
+    init {
+        container.visibility = View.GONE
+        reloadSettings()
+        // Ranked rows follow launches and installs; refresh lazily (when next shown) if hidden.
+        scope.launch {
+            combine(app.usage.version, app.apps.apps, app.hiddenApps.hidden) { _, _, _ -> }.collect {
+                rowsStale = true
+                if (shown) refreshRows()
+            }
+        }
+    }
+
+    // ---- Settings / view lifecycle ----
+
+    override fun reloadSettings() {
+        val enabled = prefs[Prefs.FEED_ENABLED]
+        if (!enabled) {
+            if (config?.enabled != false) {
+                close(false)
+                removeView()
+                config = Config(false, false, config?.colors ?: dummyColors(), 0, emptyList())
+            }
+            return
+        }
+        val night = FeedTheming.isNight(launcher, prefs)
+        val themed = FeedTheming.themedContext(launcher, night)
+        val next = Config(
+            enabled = true,
+            night = night,
+            colors = FeedColors.resolve(themed, prefs),
+            columns = prefs[Prefs.HOME_COLUMNS].coerceIn(3, 8),
+            searchKey = listOf(
+                prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RADIUS], prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RIGHT_ICON],
+                prefs[Prefs.SEARCHBAR_RADIUS], prefs[Prefs.SEARCHBAR_RIGHT_ICON],
+            ),
+        )
+        val old = config
+        config = next
+        if (old == next && feedView != null) {
+            rowsStale = true
+            if (shown) refreshRows()
+            return
+        }
+        buildView(themed, next)
+    }
+
+    private fun dummyColors() = FeedColors(0, 0, CardStyle(0, 0, 0, 0), 0, 0, 0)
+
+    private fun buildView(themed: android.content.Context, c: Config) {
+        val keepProgress = _progress.value
+        removeView()
+        val v = FeedView(themed, launcher, c.colors, c.columns)
+        v.onCloseDrag = { p -> cancelAnim(); applyProgress(p) }
+        v.onCloseRelease = { vx -> settleWith(vx, v.flingThreshold) }
+        container.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // A rebuilt page missed the window's last inset dispatch.
+        ViewCompat.requestApplyInsets(v)
+        feedView = v
+        rowsStale = true
+        applyProgress(keepProgress)
+        if (shown) refreshContent()
+    }
+
+    private fun removeView() {
+        feedView?.let { container.removeView(it) }
+        feedView = null
+    }
+
+    override fun destroy() {
+        cancelAnim()
+        applyProgress(0f)
+        removeView()
+        scope.cancel()
+    }
+
+    // ---- Content ----
+
+    private fun refreshContent() {
+        refreshRows()
+        feedView?.cards?.refresh()
+    }
+
+    private fun refreshRows() {
+        val v = feedView ?: return
+        rowsStale = false
+        val cols = config?.columns ?: 5
+        v.bindApps(if (prefs[Prefs.FEED_FREQUENT_APPS]) FeedRows.frequentApps(launcher, cols) else emptyList())
+        val rows = if (prefs[Prefs.FEED_FREQUENT_SHORTCUTS]) prefs[Prefs.FEED_SHORTCUT_ROWS].coerceIn(0, 6) else 0
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { FeedRows.suggestedShortcuts(launcher, rows * cols) }
+            if (feedView === v) v.bindShortcuts(list)
+        }
+    }
+
+    // ---- Progress / transitions ----
+
+    override fun setProgress(progress: Float) {
+        if (!isEnabled) return
+        cancelAnim()
+        applyProgress(progress)
+    }
+
+    private fun applyProgress(p: Float) {
+        val v = feedView
+        val value = if (v == null) 0f else p.coerceIn(0f, 1f)
+        val w = container.width.takeIf { it > 0 } ?: launcher.resources.displayMetrics.widthPixels
+        val t = FeedLogic.transform(transition, value, w.toFloat())
+        if (v != null) {
+            v.translationX = t.feedTranslationX
+            v.alpha = t.feedAlpha
+        }
+        launcher.homeLayer.translationX = t.homeTranslationX
+        container.visibility = if (value > 0f) View.VISIBLE else View.GONE
+        if (value > 0f && rowsStale && !shown) refreshRows()
+        updateBars(value)
+        _progress.value = value
+        if (value >= 1f && !shown) onShown()
+        if (value <= 0f && shown) onHidden()
+    }
+
+    private fun updateBars(p: Float) {
+        val c = config ?: return
+        val window = launcher.window
+        val ctl = WindowCompat.getInsetsController(window, window.decorView)
+        if (p >= 0.5f) {
+            if (savedLightBars == null) savedLightBars = ctl.isAppearanceLightStatusBars
+            ctl.isAppearanceLightStatusBars = c.colors.wantsLightBars
+            ctl.isAppearanceLightNavigationBars = c.colors.wantsLightBars
+        } else {
+            savedLightBars?.let {
+                ctl.isAppearanceLightStatusBars = it
+                ctl.isAppearanceLightNavigationBars = it
+            }
+            savedLightBars = null
+        }
+    }
+
+    private fun cancelAnim() {
+        anim?.cancel()
+        anim = null
+    }
+
+    private fun animateTo(target: Float, animate: Boolean) {
+        cancelAnim()
+        val from = _progress.value
+        if (!animate || animationsOff || from == target || !container.isLaidOut) {
+            applyProgress(target)
+            return
+        }
+        anim = ValueAnimator.ofFloat(from, target).apply {
+            duration = (120 + 200 * kotlin.math.abs(target - from)).toLong()
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener { applyProgress(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                var cancelled = false
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) { if (!cancelled) applyProgress(target) }
+            })
+            start()
+        }
+    }
+
+    override fun settle(velocityX: Float) = settleWith(velocityX, ViewConfiguration.get(launcher).scaledMinimumFlingVelocity * 3f)
+
+    private fun settleWith(velocityX: Float, minFling: Float) {
+        animateTo(if (FeedLogic.settleOpen(_progress.value, velocityX, minFling)) 1f else 0f, true)
+    }
+
+    override fun open(animate: Boolean) {
+        if (!isEnabled) return
+        if (feedView == null) reloadSettings()
+        if (feedView == null) return
+        animateTo(1f, animate)
+    }
+
+    override fun close(animate: Boolean) {
+        if (_progress.value <= 0f && anim == null) return
+        animateTo(0f, animate)
+    }
+
+    override fun toggle(): Boolean {
+        if (!isEnabled) return false
+        if (isOpen && anim == null) close() else open()
+        return true
+    }
+
+    override fun onBackPressed(): Boolean {
+        if (!isOpen) return false
+        close()
+        return true
+    }
+
+    override fun onShown() {
+        if (shown) return
+        shown = true
+        // Follow-system theme may have flipped while hidden (uiMode changes don't touch prefs).
+        val c = config
+        if (c != null && c.enabled && FeedTheming.isNight(launcher, prefs) != c.night) {
+            reloadSettings()
+        }
+        refreshContent()
+        MediaSources.get(launcher).refresh()
+        if (prefs[Prefs.FEED_SHOW_KEYBOARD]) launcher.search.open()
+    }
+
+    override fun onHidden() {
+        if (!shown) return
+        shown = false
+        feedView?.scrollToTop()
+    }
+
+    // ---- Swipe-in gesture (Launcher.dispatchTouchEvent hook) ----
+
+    private val slop = ViewConfiguration.get(launcher).scaledTouchSlop.toFloat()
+    private val minFling = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity * 3f
+    private var tracking = false
+    private var dragging = false
+    private var downX = 0f
+    private var downY = 0f
+    private var originX = 0f
+    private var velocity: VelocityTracker? = null
+
+    private fun homeIsTop(): Boolean = with(launcher) {
+        !drawer.isOpen && !search.isOpen && !popup.isShowing && !folders.isOpen &&
+            !widgets.isSheetShowing && !home.isInEditMode && !drag.isDragging
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragging = false
+                downX = ev.rawX; downY = ev.rawY
+                tracking = isEnabled && !isOpen && anim == null && feedView != null && homeIsTop() &&
+                    FeedLogic.mayStart(ev.rawX, FeedLogic.EDGE_DP * dp, launcher.home.currentPage, prefs[Prefs.HOME_INFINITE_SCROLL], prefs[Prefs.FEED_EDGE_SWIPE])
+                velocity?.recycle()
+                velocity = if (tracking) VelocityTracker.obtain().also { it.addMovement(ev) } else null
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!tracking) return false
+                velocity?.addMovement(ev)
+                val dx = ev.rawX - downX
+                val dy = ev.rawY - downY
+                if (!dragging) {
+                    when {
+                        ev.pointerCount > 1 -> { tracking = false; return false }
+                        FeedLogic.isOpenSwipe(dx, dy, slop) -> {
+                            dragging = true
+                            originX = ev.rawX
+                            cancelUnderlying(ev)
+                        }
+                        FeedLogic.abandons(dx, dy, slop, opening = true) -> { tracking = false; return false }
+                        else -> return false
+                    }
+                }
+                val w = container.width.toFloat().coerceAtLeast(1f)
+                applyProgress(((ev.rawX - originX) / w).coerceIn(0f, 1f))
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (dragging) return true
+                tracking = false
+                return false
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val was = dragging
+                var vx = 0f
+                if (was && ev.actionMasked == MotionEvent.ACTION_UP) velocity?.let { it.computeCurrentVelocity(1000); vx = it.xVelocity }
+                tracking = false
+                dragging = false
+                velocity?.recycle()
+                velocity = null
+                if (was) settleWith(vx, minFling)
+                return was
+            }
+        }
+        return dragging
+    }
+
+    /** Ends the gesture for home (workspace paging, gesture detection, long-press) underneath. */
+    private fun cancelUnderlying(ev: MotionEvent) {
+        val cancel = MotionEvent.obtain(ev)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        launcher.window.superDispatchTouchEvent(cancel)
+        cancel.recycle()
+    }
+}
