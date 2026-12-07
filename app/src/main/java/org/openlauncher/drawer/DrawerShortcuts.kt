@@ -57,7 +57,7 @@ object DrawerShortcuts {
     fun launch(context: Context, chip: ShortcutChip, source: View?): Boolean {
         val la = context.getSystemService(LauncherApps::class.java)
         return try {
-            la.startShortcut(chip.info, source?.let { AppActions.boundsOf(it) }, source?.let { AppActions.launchOptions(it.context, it)?.toBundle() })
+            la.startShortcut(chip.info, source?.let { AppActions.boundsOf(it) }, AppActions.launchOptions(context, source)?.toBundle())
             context.app.usage.recordLaunch(chip.usageKey)
             true
         } catch (e: Exception) {

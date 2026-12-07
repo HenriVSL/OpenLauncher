@@ -225,7 +225,8 @@ class NotificationSectionView(
          */
         fun create(launcher: Launcher, packageName: String, user: UserHandle): View? {
             val p = launcher.app.prefs
-            if (!p[Prefs.BADGES_ENABLED] || !p[Prefs.BADGES_IN_POPUP]) return null
+            // Each surface's own Notifications toggle is checked by the popup before calling this.
+            if (!p[Prefs.BADGES_ENABLED]) return null
             if (NotificationStore.notificationsFor(packageName, user).isEmpty()) return null
             return NotificationSectionView(launcher, packageName, user) { launcher.popup.dismiss() }
         }

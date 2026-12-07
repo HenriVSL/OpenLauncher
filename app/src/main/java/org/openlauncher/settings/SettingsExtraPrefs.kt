@@ -48,6 +48,8 @@ object SettingsExtraPrefs {
     // ---- Popup menu: show the app-shortcuts section ----
     val POPUP_HOME_SHORTCUTS = BoolPref("settings_popup_home_shortcuts", true)
     val POPUP_DRAWER_SHORTCUTS = BoolPref("settings_popup_drawer_shortcuts", true)
+    /** Drawer tab's Notifications section; the Home tab uses Prefs.BADGES_IN_POPUP. */
+    val POPUP_DRAWER_NOTIFICATIONS = BoolPref("settings_popup_drawer_notifications", true)
 
     // ---- Feed page ----
     val FEED_TRANSITION = enumPref("settings_feed_transition", FeedTransition.PAGE)

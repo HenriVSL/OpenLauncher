@@ -146,7 +146,11 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
                 onDrag = null,
             )
         }
-        val header = if (app.prefs[Prefs.BADGES_ENABLED] && app.prefs[Prefs.BADGES_IN_POPUP]) {
+        // Popup menu → Notifications toggle of the surface's tab (Home tab = Badges' in-popup switch).
+        val notifications = PopupMenuModel.showsShortcuts(
+            surface, app.prefs[Prefs.BADGES_IN_POPUP], app.prefs[SettingsExtraPrefs.POPUP_DRAWER_NOTIFICATIONS],
+        )
+        val header = if (app.prefs[Prefs.BADGES_ENABLED] && notifications) {
             PopupHooks.notificationSection?.invoke(launcher, pkg, user)
         } else null
         show(anchor, header, spec.iconRow.map { e(it) }, spec.textList.map { e(it) }, scEntries)

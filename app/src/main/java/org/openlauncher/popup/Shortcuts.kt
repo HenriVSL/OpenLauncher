@@ -40,7 +40,7 @@ object Shortcuts {
     fun start(context: Context, info: ShortcutInfo, source: View?) {
         val la = context.getSystemService(LauncherApps::class.java)
         try {
-            la.startShortcut(info, source?.let { AppActions.boundsOf(it) }, source?.let { AppActions.launchOptions(it.context, it)?.toBundle() })
+            la.startShortcut(info, source?.let { AppActions.boundsOf(it) }, AppActions.launchOptions(context, source)?.toBundle())
             context.app.usage.recordLaunch(usageKey(info.`package`, info.id))
         } catch (e: Exception) {
             android.widget.Toast.makeText(context, org.openlauncher.R.string.popup_cant_open, android.widget.Toast.LENGTH_SHORT).show()

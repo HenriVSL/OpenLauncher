@@ -354,7 +354,7 @@ object SettingsTabScreens {
             },
             R.string.settings_tab_drawer to {
                 header(R.string.settings_popup_sections)
-                switch(Prefs.BADGES_IN_POPUP, R.string.settings_popup_notifications)
+                switch(SettingsExtraPrefs.POPUP_DRAWER_NOTIFICATIONS, R.string.settings_popup_notifications)
                 switch(SettingsExtraPrefs.POPUP_DRAWER_SHORTCUTS, R.string.settings_popup_shortcuts)
                 header(R.string.settings_popup_actions)
                 info(R.string.settings_popup_always)
