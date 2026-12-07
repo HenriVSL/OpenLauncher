@@ -515,13 +515,12 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         launcher.popup.dismiss()
         dragManager.cancelPending()
         editing = true
-        val h = home.height.toFloat()
         val wsTop = home.workspaceTop.toFloat()
         val wsH = (home.workspaceBottom - home.workspaceTop).toFloat().coerceAtLeast(1f)
         val dp = launcher.resources.displayMetrics.density
         val targetTop = home.insetTop + 72 * dp
-        // The card ends just above the widget sheet, which peeks at 42% of the screen height.
-        val scale = ((h * 0.56f - targetTop) / wsH).coerceIn(0.4f, 0.7f)
+        // The card ends just above the widget sheet.
+        val scale = ((home.editSheetTop() - 24 * dp - targetTop) / wsH).coerceIn(0.4f, 0.7f)
         val pivotY = ((targetTop - wsTop) / (1f - scale)).coerceAtLeast(0f)
         home.setEditMode(true)
         home.workspace.setEditMode(true, !config.disableAnimations, scale, pivotY)

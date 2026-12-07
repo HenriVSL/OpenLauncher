@@ -237,8 +237,7 @@ class HomeView(context: Context) : ViewGroup(context) {
         place(shadowTop, 0, 0, w, insetTop + (56 * dp).toInt(), measureOnly)
         place(shadowBottom, 0, h - insetBottom - (120 * dp).toInt(), w, h, measureOnly)
         place(editBar, left, insetTop, right, insetTop + (64 * dp).toInt(), measureOnly)
-        // In edit mode the widget sheet peeks at 42% of the height (see enterEditMode).
-        val anchorY = if (editMode) (h * 0.58f).toInt() else minOf(bottom + indicatorH.toInt(), dockTop)
+        val anchorY = if (editMode) editSheetTop(h) else minOf(bottom + indicatorH.toInt(), dockTop)
         place(undoAnchor, left, anchorY, right, anchorY, measureOnly)
     }
 
@@ -273,6 +272,12 @@ class HomeView(context: Context) : ViewGroup(context) {
         if (animate) ws.animate().scaleX(target).scaleY(target).setDuration(200).start()
         else { ws.scaleX = target; ws.scaleY = target }
     }
+
+    /**
+     * Top of the edit mode widget sheet in this view: the sheet (widgets package) peeks at 42% of
+     * displayMetrics.heightPixels, which on edge-to-edge devices is less than this view's height.
+     */
+    fun editSheetTop(h: Int = height): Int = h - (resources.displayMetrics.heightPixels * 0.42f).toInt()
 
     fun setEditMode(on: Boolean) {
         editMode = on
