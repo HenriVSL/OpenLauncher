@@ -97,13 +97,66 @@ object Placement {
         return moved
     }
 
+    /**
+     * After the dock got fewer icons per page (or fewer pages): moves every dock item that no
+     * longer has a slot instead of letting it vanish. It takes a free slot on its own page, then on
+     * later dock pages, then on earlier ones; when the dock is full it goes to the first free desktop
+     * cell (current pages first, then new pages appended at the end). Returns only changed items.
+     */
+    fun fitDock(
+        items: List<LayoutItem>, slots: Int, dockPages: Int,
+        desktopPages: Int, columns: Int, rows: Int, subgrid: Boolean,
+    ): List<LayoutItem> {
+        val n = slots.coerceAtLeast(1)
+        val pages = dockPages.coerceAtLeast(1)
+        val dock = items.filter { it.container == Container.DOCK }
+        val (fitting, outside) = dock.partition { it.cellX in 0 until n && it.screen in 0 until pages }
+        if (outside.isEmpty()) return emptyList()
+        val taken = Array(pages) { BooleanArray(n) }
+        for (it in fitting) taken[it.screen][it.cellX] = true
+        val moved = ArrayList<LayoutItem>()
+        val desktopMoves = ArrayList<LayoutItem>()
+        for (item in outside.sortedWith(compareBy({ it.screen }, { it.cellX }))) {
+            val home = item.screen.coerceIn(0, pages - 1)
+            val order = (home until pages) + (0 until home)
+            var placed = false
+            for (p in order) {
+                val slot = taken[p].indexOfFirst { !it }
+                if (slot >= 0) {
+                    taken[p][slot] = true
+                    moved += item.copy(screen = p, cellX = slot, cellY = 0, subX = 0, subY = 0, spanX = 1, spanY = 1)
+                    placed = true
+                    break
+                }
+            }
+            if (!placed) desktopMoves += item
+        }
+        if (desktopMoves.isNotEmpty()) {
+            val all = items.toMutableList()
+            var pageCount = maxOf(desktopPages, pagesNeeded(items, desktopPages))
+            for (item in desktopMoves) {
+                val f = findOnDesktop(all, pageCount, 0, columns, rows, subgrid, 1, 1)
+                if (f.addsPage) pageCount++
+                val placed = item.copy(
+                    container = Container.DESKTOP, screen = f.screen, cellX = f.rect.cellX, cellY = f.rect.cellY,
+                    subX = f.rect.subX, subY = f.rect.subY, spanX = 1, spanY = 1,
+                )
+                all.removeAll { it.id == item.id }
+                all += placed
+                moved += placed
+            }
+        }
+        return moved
+    }
+
     /** True for item types that can be dropped into a folder or combined into one. */
     fun isIconType(t: ItemType) = t == ItemType.APP || t == ItemType.DEEP_SHORTCUT || t == ItemType.INTENT_SHORTCUT
 }
 
 /** What a drop at a proposed grid position would do. */
 sealed class DropDecision {
-    data class Place(val rect: GridRect) : DropDecision()
+    /** Lands at [rect]; [moves] are other items pushed aside to make room (id to new rect). */
+    data class Place(val rect: GridRect, val moves: Map<Long, GridRect> = emptyMap()) : DropDecision()
     data class CreateFolder(val targetId: Long) : DropDecision()
     data class AddToFolder(val folderId: Long) : DropDecision()
     object Reject : DropDecision()
@@ -117,7 +170,9 @@ object DropPlanner {
      * [centerOwner] is the item under the drag centre when the centre is close to that item's
      * centre (the "merge" zone), else 0. [typeOf] resolves an item id's type.
      * Icons dropped in a merge zone make or join a folder; otherwise the item goes to [proposed]
-     * when free (or always with [allowOverlap]), else to the nearest free area.
+     * when free (or always with [allowOverlap]). On occupied cells, with [reorder] the blocking
+     * items are pushed aside (see [Reorder]; [hintX]/[hintY] is the drag direction); otherwise, or
+     * when no rearrangement fits, the item goes to the nearest free area.
      */
     fun decide(
         occ: GridOccupancy,
@@ -128,6 +183,9 @@ object DropPlanner {
         typeOf: (Long) -> ItemType?,
         allowOverlap: Boolean,
         allowFolders: Boolean = true,
+        reorder: Boolean = false,
+        hintX: Float = 0f,
+        hintY: Float = 0f,
     ): DropDecision {
         val ignore = if (draggedId != 0L) setOf(draggedId) else emptySet()
         if (draggedIsIcon && allowFolders && centerOwner != 0L && centerOwner != draggedId) {
@@ -139,6 +197,7 @@ object DropPlanner {
         }
         if (!occ.fits(proposed)) return DropDecision.Reject
         if (allowOverlap || occ.isFree(proposed, ignore)) return DropDecision.Place(proposed)
+        if (reorder) Reorder.solve(occ, proposed, draggedId, hintX, hintY)?.let { return DropDecision.Place(proposed, it) }
         val near = occ.findNearestFree(proposed.ux, proposed.uy, proposed.spanX, proposed.spanY, ignore)
         return if (near != null) DropDecision.Place(near) else DropDecision.Reject
     }

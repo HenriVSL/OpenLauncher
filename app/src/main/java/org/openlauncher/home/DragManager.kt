@@ -1,12 +1,17 @@
 package org.openlauncher.home
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
@@ -25,12 +30,12 @@ import org.openlauncher.util.AppActions
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 
 /**
  * Drag and drop onto the home screen. Tracks the finger through [Launcher.touchInterceptor]
  * (so drags started in the drawer, a popup, a folder or the widget sheet keep working), draws
- * the drag visual in the overlay layer, previews the drop cell and applies the drop.
+ * the drag visual in the overlay layer, previews the drop cell (pushing items aside live when it
+ * is occupied) and applies the drop with an animation into the final cell.
  */
 class DragManager(private val launcher: Launcher, private val ctrl: HomeControllerImpl) {
 
@@ -42,6 +47,7 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
     private val prefs get() = launcher.app.prefs
     private val dp = launcher.resources.displayMetrics.density
     private val slop = ViewConfiguration.get(launcher).scaledTouchSlop
+    private val animate: Boolean get() = !prefs[Prefs.LF_DISABLE_ANIMATIONS]
 
     private class Pending(val item: LayoutItem, val view: View, val x: Float, val y: Float, val surface: Surface)
     private var pending: Pending? = null
@@ -50,6 +56,9 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
     private var source = Surface.DESKTOP
     private var dragView: ImageView? = null
     private var originalView: View? = null
+    /** Root-relative top-left of the dragged view when the drag started (cancel flies back here). */
+    private var originX = 0f
+    private var originY = 0f
     private var offsetX = 0f
     private var offsetY = 0f
     private var spanX = 1
@@ -61,9 +70,19 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
     private var draggedId = 0L
     private var lastRawX = 0f
     private var lastRawY = 0f
+    /** Smoothed finger direction, steering which way a reorder pushes items. */
+    private var hintX = 0f
+    private var hintY = 0f
     private var previewOn: CellLayout? = null
+    private var shownShifts: Map<Long, GridRect> = emptyMap()
+    private var committedOn: CellLayout? = null
     private var dropBar: DropTargetBar? = null
     private var pagesAdded = 0
+
+    /** Dwell tracking: folder creation and push-aside wait until the finger rests on a spot. */
+    private var dwellKey: Any? = null
+    private var dwellSince = 0L
+    private val dwellCheck = Runnable { if (isDragging) onMove(lastRawX, lastRawY) }
 
     private sealed class Target {
         data class Grid(val container: Long, val screen: Int, val cell: CellLayout, val decision: DropDecision) : Target()
@@ -94,6 +113,9 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         payload = p
         source = src
         pagesAdded = 0
+        hintX = 0f; hintY = 0f
+        dwellKey = null
+        shownShifts = emptyMap()
         launcher.popup.dismiss()
         if (ctrl.isInEditMode) ctrl.exitEditMode()
         // The drop lands on the desktop, so whatever surface the drag came from must get out of the way.
@@ -122,6 +144,9 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         val bmp = snapshot(view)
         val loc = IntArray(2)
         view.getLocationOnScreen(loc)
+        val rootLoc = IntArray(2).also { launcher.overlayLayer.getLocationOnScreen(it) }
+        originX = (loc[0] - rootLoc[0]).toFloat()
+        originY = (loc[1] - rootLoc[1]).toFloat()
         var w = bmp?.width ?: (48 * dp).toInt()
         var h = bmp?.height ?: (48 * dp).toInt()
         var scale = 1f
@@ -162,11 +187,19 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
 
         if (prefs[Prefs.LF_DROP_TARGETS]) {
             val bar = DropTargetBar(launcher)
-            val isApp = appKeyOf(p) != null
-            bar.configure(canRemove = p is DragPayload.Existing && src != Surface.FOLDER, isApp = isApp)
-            launcher.overlayLayer.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt() + home.insetTop).apply { })
-            bar.setPadding(0, home.insetTop, 0, 0)
-            dropBar = bar
+            val item = (p as? DragPayload.Existing)?.item
+            val canRemove = item != null && src != Surface.FOLDER &&
+                (item.container == Container.DESKTOP || item.container == Container.DOCK)
+            val isApp = p is DragPayload.App || item?.type == ItemType.APP
+            bar.configure(canRemove = canRemove, isApp = isApp, hasAppInfo = appKeyOf(p) != null)
+            if (bar.hasTargets) {
+                launcher.overlayLayer.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt() + home.insetTop))
+                bar.setPadding(0, home.insetTop, 0, 0)
+                if (animate) { bar.alpha = 0f; bar.animate().alpha(1f).setDuration(150).start() }
+                dropBar = bar
+                // Room for the targets: the desktop shrinks away from the top while dragging.
+                home.setDragZoom(true, animate)
+            }
         }
 
         // Whatever view owned this touch stream (icon, drawer list, popup row) must let go.
@@ -179,6 +212,7 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         }
 
         home.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        lastRawX = rawX; lastRawY = rawY
         onMove(rawX, rawY)
     }
 
@@ -232,33 +266,98 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
     }
 
     private fun onMove(rawX: Float, rawY: Float) {
+        val dx = rawX - lastRawX
+        val dy = rawY - lastRawY
+        // Ignore jitter: a resting finger must not flip which way items are pushed.
+        if (hypot(dx, dy) > 2 * dp) {
+            hintX = hintX * 0.7f + dx * 0.3f
+            hintY = hintY * 0.7f + dy * 0.3f
+        }
         lastRawX = rawX; lastRawY = rawY
         val dv = dragView ?: return
         dv.translationX = rawX - offsetX
         dv.translationY = rawY - offsetY
-        val target = resolve(rawX, rawY)
+        val target = resolve(rawX, rawY, allowFolder = true)
         showPreview(target)
         updateEdgeDwell(rawX, rawY, target)
+    }
+
+    /** Whether [t] has been the target long enough for a folder or a push-aside to show. */
+    private fun dwelled(t: Target.Grid): Boolean {
+        // Same spot = same outcome; a push-aside whose details shift with the drag direction counts as one.
+        val d = t.decision
+        val key = Triple(t.container, t.screen, if (d is DropDecision.Place) d.rect else d)
+        val now = SystemClock.uptimeMillis()
+        if (key != dwellKey) {
+            dwellKey = key
+            dwellSince = now
+            home.removeCallbacks(dwellCheck)
+            home.postDelayed(dwellCheck, DWELL_MS + 10)
+            return false
+        }
+        return now - dwellSince >= DWELL_MS
     }
 
     private fun showPreview(t: Target?) {
         val grid = t as? Target.Grid
         val cell = grid?.cell
-        if (previewOn != null && previewOn !== cell) previewOn?.setDropPreview(null)
+        if (previewOn != null && previewOn !== cell) {
+            previewOn?.setDropPreview(null)
+            setShifts(previewOn, emptyMap())
+        }
         previewOn = cell
-        if (grid == null) return
-        when (val d = grid.decision) {
-            is DropDecision.Place -> cell?.setDropPreview(d.rect)
-            is DropDecision.CreateFolder -> layout.get(d.targetId)?.let { cell?.setDropPreview(rectIn(it), folder = true) }
-            is DropDecision.AddToFolder -> layout.get(d.folderId)?.let { cell?.setDropPreview(rectIn(it), folder = true) }
-            DropDecision.Reject -> cell?.setDropPreview(null)
+        if (grid == null || cell == null) { dwellKey = null; return }
+        val d = grid.decision
+        val plain = d is DropDecision.Place && d.moves.isEmpty()
+        val stable = if (plain) { dwellKey = null; true } else dwelled(grid)
+        when (d) {
+            is DropDecision.Place -> {
+                cell.setDropPreview(rectFor(grid.container, d.rect))
+                setShifts(cell, if (stable) d.moves else emptyMap())
+            }
+            is DropDecision.CreateFolder, is DropDecision.AddToFolder -> {
+                val id = if (d is DropDecision.CreateFolder) d.targetId else (d as DropDecision.AddToFolder).folderId
+                setShifts(cell, emptyMap())
+                val item = layout.get(id)
+                if (stable && item != null) cell.setDropPreview(rectIn(item), folder = true) else cell.setDropPreview(null)
+            }
+            DropDecision.Reject -> { cell.setDropPreview(null); setShifts(cell, emptyMap()) }
         }
     }
+
+    /** Pushes items aside visually (no layout change until the drop). */
+    private fun setShifts(cell: CellLayout?, moves: Map<Long, GridRect>) {
+        if (cell == null || moves == shownShifts) return
+        shownShifts = moves
+        val views = HashMap<View, GridRect>()
+        for ((id, r) in moves) {
+            val v = ctrl.viewFor(id) ?: continue
+            if (v.parent === cell) views[v] = r
+        }
+        cell.previewShifts(views, animate)
+    }
+
+    /** Dock rects come from the planner in slot units; the dock cell takes them as is. */
+    private fun rectFor(container: Long, r: GridRect): GridRect = if (container == Container.DOCK) GridRect(r.ux, 0, 1, 1) else r
 
     private fun rectIn(item: LayoutItem): GridRect =
         if (item.container == Container.DOCK) GridRect(item.cellX * 2, 0, 1, 1) else Placement.rectOf(item)
 
-    private fun resolve(rawX: Float, rawY: Float): Target? {
+    /** [rawX]/[rawY] in [v]'s own (untransformed) coordinates, honouring ancestor scaling. */
+    private fun local(v: View, rawX: Float, rawY: Float): Pair<Float, Float> {
+        val loc = IntArray(2).also { v.getLocationOnScreen(it) }
+        val s = cumulativeScale(v)
+        return (rawX - loc[0]) / s to (rawY - loc[1]) / s
+    }
+
+    private fun cumulativeScale(v: View): Float {
+        var s = 1f
+        var p: View? = v
+        while (p != null) { s *= p.scaleX; p = p.parent as? View }
+        return if (s > 0f) s else 1f
+    }
+
+    private fun resolve(rawX: Float, rawY: Float, allowFolder: Boolean): Target? {
         dropBar?.hitTest(rawX, rawY)?.let { return Target.Bar(it) }
         val dv = dragView ?: return null
         // Drop position follows the centre of the drag visual.
@@ -266,20 +365,23 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         val cy = rawY - offsetY + dv.height / 2f
         val items = layout.items.value
         val typeOf: (Long) -> ItemType? = { id -> layout.get(id)?.type }
+        val overlap = prefs[Prefs.HOME_OVERLAP_PLACING]
 
         val dock = home.dock
         if (iconSized && dock.visibility == View.VISIBLE && contains(dock, rawX, rawY)) {
             val page = dock.currentPage
             val cell = dock.getChildAt(page) as? CellLayout ?: return null
-            val loc = IntArray(2).also { cell.getLocationOnScreen(it) }
-            val ux = cell.unitX(rawX - loc[0])
-            val slot = floor(ux / 2f).toInt().coerceIn(0, ctrl.config.dockIcons - 1)
+            val (lx, ly) = local(cell, rawX, rawY)
+            val su = cell.slotUnit(lx, ly)
+            val slot = floor(su / 2f).toInt().coerceIn(0, ctrl.config.dockIcons - 1)
             val occ = Placement.dockOccupancy(items, page, ctrl.config.dockIcons)
             val owner = occ.ownerAt(slot * 2, 0)
-            val nearCentre = abs(ux - (slot * 2 + 1)) < 0.6f
+            val nearCentre = abs(su - (slot * 2 + 1)) < 0.6f
+            val along = if (cell.vertical) hintY else hintX
             val decision = DropPlanner.decide(
                 occ, GridRect(slot * 2, 0, 1, 1), mergeable, draggedId,
-                if (nearCentre) owner else 0L, typeOf, allowOverlap = false,
+                if (nearCentre && allowFolder) owner else 0L, typeOf, allowOverlap = false,
+                reorder = true, hintX = along,
             )
             return Target.Grid(Container.DOCK, page, cell, decision)
         }
@@ -288,32 +390,37 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         if (!contains(ws, rawX, rawY) && !contains(ws, rawX, cy)) return null
         val page = ws.currentPage
         val cell = ws.pageAt(page) ?: return null
-        val loc = IntArray(2).also { cell.getLocationOnScreen(it) }
-        val ux = cell.unitX(cx - loc[0])
-        val uy = cell.unitY(cy - loc[1])
+        val (lx, ly) = local(cell, cx, cy)
+        val ux = cell.unitX(lx)
+        val uy = cell.unitY(ly)
         val c = ctrl.config
         val occ = Placement.desktopOccupancy(items, page, c.columns, c.rows, c.subgrid)
         val fx = ux - spanX
         val fy = uy - spanY
-        val proposed = if (c.subgrid) occ.snap(fx.roundToInt(), fy.roundToInt(), spanX, spanY)
-        else occ.snap((fx / 2f).roundToInt() * 2, (fy / 2f).roundToInt() * 2, spanX, spanY)
+        // Subgrid: snap to the nearest half cell (whole cells favoured); otherwise to whole cells.
+        val proposed = occ.snapPoint(fx, fy, spanX, spanY)
         var centreOwner = 0L
-        if (mergeable) {
+        if (mergeable && allowFolder) {
             val o = occ.ownerAt(floor(ux).toInt(), floor(uy).toInt())
             val oi = if (o != 0L) layout.get(o) else null
             if (oi != null) {
+                // Folder zone: the middle of the icon. Nearer its edges the drop pushes it aside.
                 val r = Placement.rectOf(oi)
                 if (abs(ux - (r.ux + r.uw / 2f)) < 0.7f && abs(uy - (r.uy + r.uh / 2f)) < 0.7f) centreOwner = o
             }
         }
-        val decision = DropPlanner.decide(occ, proposed, mergeable, draggedId, centreOwner, typeOf, prefs[Prefs.HOME_OVERLAP_PLACING])
+        val decision = DropPlanner.decide(
+            occ, proposed, mergeable, draggedId, centreOwner, typeOf, overlap,
+            reorder = !overlap, hintX = hintX, hintY = hintY,
+        )
         return Target.Grid(Container.DESKTOP, page, cell, decision)
     }
 
     private fun contains(v: View, rawX: Float, rawY: Float): Boolean {
         val loc = IntArray(2)
         v.getLocationOnScreen(loc)
-        return rawX >= loc[0] && rawX < loc[0] + v.width && rawY >= loc[1] && rawY < loc[1] + v.height
+        val s = cumulativeScale(v)
+        return rawX >= loc[0] && rawX < loc[0] + v.width * s && rawY >= loc[1] && rawY < loc[1] + v.height * s
     }
 
     // ---- Edge dwell: switch pages, or offer a new page past the last one ----
@@ -345,10 +452,11 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         val inWorkspace = target is Target.Grid && target.container == Container.DESKTOP
         val zone = 28 * dp
         val loc = IntArray(2).also { ws.getLocationOnScreen(it) }
+        val wsW = ws.width * cumulativeScale(ws)
         val dir = when {
             !inWorkspace -> 0
             rawX < loc[0] + zone -> -1
-            rawX > loc[0] + ws.width - zone -> 1
+            rawX > loc[0] + wsW - zone -> 1
             else -> 0
         }
         if (dir == edgeDir) return
@@ -361,30 +469,61 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
 
     private fun drop(rawX: Float, rawY: Float) {
         onMove(rawX, rawY)
-        val p = payload ?: return end()
-        val target = resolve(rawX, rawY)
-        when (target) {
-            is Target.Bar -> dropOnBar(p, target.t)
-            is Target.Grid -> if (!apply(p, target)) {
-                if (target.decision == DropDecision.Reject) Toast.makeText(launcher, R.string.home_no_room, Toast.LENGTH_SHORT).show()
-            }
-            null -> {}
+        val p = payload ?: return end(Landing.Back)
+        var target = resolve(rawX, rawY, allowFolder = true)
+        // Folder creation needs a short rest on the icon; a quick drop pushes it aside instead.
+        if (target is Target.Grid && target.decision.isFolder && !dwelled(target)) {
+            target = resolve(rawX, rawY, allowFolder = false)
         }
-        end()
+        val landing: Landing = when (target) {
+            is Target.Bar -> { dropOnBar(p, target.t); Landing.Vanish(barCentre(target.t)) }
+            is Target.Grid -> {
+                val l = apply(p, target)
+                if (l == null && target.decision == DropDecision.Reject) {
+                    Toast.makeText(launcher, R.string.home_no_room, Toast.LENGTH_SHORT).show()
+                }
+                l ?: Landing.Back
+            }
+            null -> Landing.Back
+        }
+        end(landing)
     }
 
-    private fun cancel() = end()
+    private fun cancel() = end(Landing.Back)
 
-    private fun end() {
+    /** Where the drag visual goes when the drag ends. */
+    private sealed class Landing {
+        /** Into a grid cell: [rect] in [cell]; [landedId] is the item whose view appears there. */
+        data class Cell(val cell: CellLayout, val rect: GridRect, val landedId: Long) : Landing()
+        /** Shrinks into a point (folder icon, drop target) and fades. */
+        data class Vanish(val at: Pair<Float, Float>?) : Landing()
+        /** Back to where it came from (cancel, no room). */
+        object Back : Landing()
+    }
+
+    private val DropDecision.isFolder: Boolean get() = this is DropDecision.CreateFolder || this is DropDecision.AddToFolder
+
+    private fun end(landing: Landing) {
         home.removeCallbacks(flip)
+        home.removeCallbacks(dwellCheck)
         edgeDir = 0
-        previewOn?.setDropPreview(null)
+        dwellKey = null
+        val cell = previewOn
+        cell?.setDropPreview(null)
+        // Committed moves are already handed to the cell (holdForRelayout); otherwise undo the preview.
+        if (committedOn !== cell) setShifts(cell, emptyMap())
+        committedOn = null
+        shownShifts = emptyMap()
         previewOn = null
-        dragView?.let { launcher.overlayLayer.removeView(it) }
+        val dv = dragView
         dragView = null
-        dropBar?.let { launcher.overlayLayer.removeView(it) }
+        dropBar?.let { bar ->
+            if (animate) bar.animate().alpha(0f).setDuration(150).withEndAction { launcher.overlayLayer.removeView(bar) }.start()
+            else launcher.overlayLayer.removeView(bar)
+            home.setDragZoom(false, animate)
+        }
         dropBar = null
-        originalView?.visibility = View.VISIBLE
+        val orig = originalView
         originalView = null
         payload = null
         isDragging = false
@@ -392,6 +531,96 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         launcher.touchInterceptor = null
         if (pagesAdded > 0) ctrl.trimTrailingEmptyPages(pagesAdded)
         pagesAdded = 0
+        if (dv == null) { orig?.visibility = View.VISIBLE; return }
+        animateLanding(dv, landing, orig)
+    }
+
+    /** Root-relative bounds of [r] in [cell], ignoring transient scaling (the drop-target zoom). */
+    private fun restingBounds(cell: CellLayout, r: GridRect): Rect {
+        val b = cell.boundsOf(r)
+        var x = 0f
+        var y = 0f
+        var v: View? = cell
+        val root = launcher.overlayLayer.parent as? View
+        while (v != null && v !== root) {
+            x += v.left + v.translationX - ((v.parent as? View)?.scrollX ?: 0)
+            y += v.top + v.translationY - ((v.parent as? View)?.scrollY ?: 0)
+            v = v.parent as? View
+        }
+        b.offset(x.toInt(), y.toInt())
+        return b
+    }
+
+    private fun barCentre(t: DropTargetBar.Target): Pair<Float, Float>? {
+        val v = dropBar?.viewFor(t) ?: return null
+        val r = Rect()
+        if (!v.getGlobalVisibleRect(r)) return null
+        val rootLoc = IntArray(2).also { launcher.overlayLayer.getLocationOnScreen(it) }
+        return (r.exactCenterX() - rootLoc[0]) to (r.exactCenterY() - rootLoc[1])
+    }
+
+    private fun animateLanding(dv: ImageView, landing: Landing, orig: View?) {
+        val overlay = launcher.overlayLayer
+        val w = dv.width.toFloat().coerceAtLeast(1f)
+        val h = dv.height.toFloat().coerceAtLeast(1f)
+        // Re-pivot on the centre without moving the visual, so the centre can be animated directly.
+        dv.translationX += (dv.pivotX - w / 2f) * (1f - dv.scaleX)
+        dv.translationY += (dv.pivotY - h / 2f) * (1f - dv.scaleY)
+        dv.pivotX = w / 2f; dv.pivotY = h / 2f
+        var toCx: Float
+        var toCy: Float
+        var toScale = 1f
+        var toAlpha = 1f
+        var hideId = 0L
+        when (landing) {
+            is Landing.Cell -> {
+                val b = restingBounds(landing.cell, landing.rect)
+                toCx = b.exactCenterX(); toCy = b.exactCenterY()
+                if (!iconSized) toScale = minOf(b.width() / w, b.height() / h)
+                hideId = landing.landedId
+            }
+            is Landing.Vanish -> {
+                val at = landing.at
+                toCx = at?.first ?: (dv.translationX + w / 2f); toCy = at?.second ?: (dv.translationY + h / 2f)
+                toScale = 0.3f; toAlpha = 0f
+            }
+            Landing.Back -> {
+                if (orig != null) {
+                    toCx = originX + w / 2f; toCy = originY + h / 2f
+                    if (!iconSized) toScale = minOf(orig.width / w, orig.height / h).takeIf { it > 0f } ?: 1f
+                } else {
+                    toCx = dv.translationX + w / 2f; toCy = dv.translationY + h / 2f
+                    toScale = 0.8f; toAlpha = 0f
+                }
+            }
+        }
+        val finish = {
+            overlay.removeView(dv)
+            orig?.visibility = View.VISIBLE
+            if (hideId != 0L) ctrl.viewFor(hideId)?.visibility = View.VISIBLE
+        }
+        if (!animate) { finish(); return }
+        val fx = dv.translationX; val fy = dv.translationY
+        val tx = toCx - w / 2f; val ty = toCy - h / 2f
+        val fs = dv.scaleX; val fa = dv.alpha
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (landing is Landing.Back) 260 else 200
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                dv.translationX = fx + (tx - fx) * f
+                dv.translationY = fy + (ty - fy) * f
+                val s = fs + (toScale - fs) * f
+                dv.scaleX = s; dv.scaleY = s
+                dv.alpha = fa + (toAlpha - fa) * f
+                // The real view may be (re)bound mid-flight; keep it hidden under the visual.
+                if (hideId != 0L) ctrl.viewFor(hideId)?.let { v -> if (v !== orig) v.visibility = View.INVISIBLE }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = finish()
+            })
+            start()
+        }
     }
 
     private fun dropOnBar(p: DragPayload, t: DropTargetBar.Target) {
@@ -403,39 +632,66 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         }
     }
 
+    /** App behind the payload: apps and pinned shortcuts (App info), see [DropTargetBar]. */
     private fun appKeyOf(p: DragPayload): AppKey? = when (p) {
         is DragPayload.App -> p.app.key
-        is DragPayload.Existing -> if (p.item.type == ItemType.APP) p.item.appKey else null
+        is DragPayload.Existing -> if (p.item.type == ItemType.APP || p.item.type == ItemType.DEEP_SHORTCUT) p.item.appKey else null
+        is DragPayload.Shortcut -> p.shortcut.activity?.let { AppKey(it, launcher.app.apps.serialFor(p.shortcut.userHandle)) }
         else -> null
     }
 
-    /** Applies a grid drop. Returns false when nothing happened. */
-    private fun apply(p: DragPayload, t: Target.Grid): Boolean {
+    /** Applies a grid drop. Returns where the visual should land, or null when nothing happened. */
+    private fun apply(p: DragPayload, t: Target.Grid): Landing? {
         when (val d = t.decision) {
-            DropDecision.Reject -> return false
+            DropDecision.Reject -> return null
             is DropDecision.Place -> {
-                val rect = if (t.container == Container.DOCK) GridRect(d.rect.ux, 0, 1, 1) else d.rect
-                place(p, t.container, t.screen, rect)
+                val rect = rectFor(t.container, d.rect)
+                if (d.moves.isNotEmpty()) {
+                    // Pushed items slide from wherever they are drawn now into their new cells.
+                    t.cell.holdForRelayout(d.moves.keys.mapNotNull { ctrl.viewFor(it) }, animate)
+                    committedOn = t.cell
+                    commitMoves(t.container, t.screen, d.moves)
+                }
+                val stored = place(p, t.container, t.screen, rect)
+                return Landing.Cell(t.cell, rect, stored?.id ?: 0L)
             }
             is DropDecision.CreateFolder -> {
-                val target = layout.get(d.targetId) ?: return false
+                val target = layout.get(d.targetId) ?: return null
                 val dropped = when (p) {
                     is DragPayload.Existing -> p.item
-                    else -> place(p, target.container, target.screen, rectIn(target)) ?: return false
+                    else -> place(p, target.container, target.screen, rectIn(target)) ?: return null
                 }
                 launcher.folders.createFolder(target, dropped)
+                return Landing.Vanish(cellCentre(t.cell, rectIn(target)))
             }
             is DropDecision.AddToFolder -> {
                 val item = when (p) {
                     is DragPayload.Existing -> p.item
                     is DragPayload.App -> LayoutItem(type = ItemType.APP, container = d.folderId, appKey = p.app.key)
-                    is DragPayload.Shortcut -> shortcutItem(p, LayoutItem(type = ItemType.APP, container = d.folderId)) ?: return false
-                    else -> return false
+                    is DragPayload.Shortcut -> shortcutItem(p, LayoutItem(type = ItemType.APP, container = d.folderId)) ?: return null
+                    else -> return null
                 }
                 org.openlauncher.folder.FolderActions.addToFolder(launcher, d.folderId, item)
+                val folder = layout.get(d.folderId)
+                return Landing.Vanish(folder?.let { cellCentre(t.cell, rectIn(it)) })
             }
         }
-        return true
+    }
+
+    private fun cellCentre(cell: CellLayout, r: GridRect): Pair<Float, Float> {
+        val b = restingBounds(cell, r)
+        return b.exactCenterX() to b.exactCenterY()
+    }
+
+    /** Stores the items a reorder pushed aside. */
+    private fun commitMoves(container: Long, screen: Int, moves: Map<Long, GridRect>) {
+        val changed = moves.mapNotNull { (id, r) ->
+            val it = layout.get(id) ?: return@mapNotNull null
+            if (it.container != container || it.screen != screen) return@mapNotNull null
+            if (container == Container.DOCK) it.copy(cellX = r.ux / 2)
+            else it.copy(cellX = r.cellX, cellY = r.cellY, subX = r.subX, subY = r.subY)
+        }
+        layout.updateAll(changed)
     }
 
     /** Stores the payload at a position; returns the stored item (null when it is created later). */
@@ -447,11 +703,12 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         )
         return when (p) {
             is DragPayload.Existing -> {
-                val moved = p.item.copy(
+                val current = layout.get(p.item.id) ?: p.item
+                val moved = current.copy(
                     container = container, screen = screen, cellX = rect.cellX, cellY = rect.cellY,
                     subX = rect.subX, subY = rect.subY,
-                    spanX = if (container == Container.DESKTOP && p.item.container == Container.DESKTOP) p.item.spanX else 1,
-                    spanY = if (container == Container.DESKTOP && p.item.container == Container.DESKTOP) p.item.spanY else 1,
+                    spanX = if (container == Container.DESKTOP && current.container == Container.DESKTOP) current.spanX else 1,
+                    spanY = if (container == Container.DESKTOP && current.container == Container.DESKTOP) current.spanY else 1,
                 )
                 layout.update(moved)
                 moved
@@ -485,5 +742,10 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         // apps-or-folder, legacy create-shortcut); shortcut kinds open a picker and store later.
         launcher.widgets.createBuiltInItem(p.kind, base) { }
         return null
+    }
+
+    private companion object {
+        /** Rest needed on an icon before a drop makes a folder, and before items are pushed aside. */
+        const val DWELL_MS = 160L
     }
 }

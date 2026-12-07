@@ -1,5 +1,8 @@
 package org.openlauncher.home
 
+import org.openlauncher.actions.LauncherAction
+import org.openlauncher.notifications.BadgeBinder
+import org.openlauncher.widgets.InternalActionUri
 import android.annotation.SuppressLint
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
@@ -184,7 +187,16 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
             shortcutFor(item)?.let { si -> label = si.shortLabel ?: label }
         }
         iv.bind(icon, label)
+        bindBadge(iv, item)
         return iv
+    }
+
+    /** Notification badges: the app's own badge, or the all-apps roll-up on a drawer button. */
+    private fun bindBadge(iv: IconView, item: LayoutItem) {
+        when {
+            item.type == ItemType.APP || item.type == ItemType.DEEP_SHORTCUT -> BadgeBinder.bind(iv, item)
+            InternalActionUri.parse(item.intentUri) == LauncherAction.APP_DRAWER.id -> BadgeBinder.bindAll(iv)
+        }
     }
 
     /** The pinned shortcut behind a DEEP_SHORTCUT item, when the launcher may query it. */

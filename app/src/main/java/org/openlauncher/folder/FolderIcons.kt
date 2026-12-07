@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +26,7 @@ import org.openlauncher.data.get
 import org.openlauncher.icons.IconShapes
 import org.openlauncher.icons.IconsExtraPrefs
 import org.openlauncher.model.Container
+import org.openlauncher.notifications.BadgeBinder
 import org.openlauncher.model.LayoutItem
 import org.openlauncher.theme.LauncherTheme
 import org.openlauncher.theme.ThemeSurface
@@ -163,8 +163,9 @@ object FolderIcons {
             v.tag = item
             v.showLabel = (if (inDock) p[Prefs.DOCK_LABELS] else p[Prefs.HOME_LABELS]) && item.title != ""
             v.bind(previewDrawable(launcher, item.id), item.title.orEmpty())
-            val count = FolderBadges.countFor?.invoke(item, app.layout.folderContents(item.id)) ?: 0
-            v.badge = if (count > 0) badgeDot(launcher) else null
+            // Follows Settings → Notification badges style/size (roll-up of the contents).
+            // Size 0: sized from IconView's badge slot, which follows icon-size changes made after bind.
+            v.badge = BadgeBinder.badgeForFolder(launcher, app.layout.folderContents(item.id), 0)
         }
         bind(folder)
 
@@ -200,10 +201,5 @@ object FolderIcons {
             }
         })
         return v
-    }
-
-    private fun badgeDot(context: Context): Drawable = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(LauncherTheme.get(context).colors(ThemeSurface.FOLDER).accent)
     }
 }

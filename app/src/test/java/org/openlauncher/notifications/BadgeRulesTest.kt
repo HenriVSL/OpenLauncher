@@ -131,4 +131,28 @@ class PlaybackMathTest {
         assertEquals(-1, PlaybackMath.choose(c, setOf("music", "video", "podcast")))
         assertEquals(-1, PlaybackMath.choose(listOf(PlaybackMath.Candidate("x", true, false)), emptySet()))
     }
+
+    @Test fun chooseKeepsLastPlayingWhenPausedAndSkipsStopped() {
+        val c = listOf(
+            PlaybackMath.Candidate("stopped", isPlaying = false, hasMetadata = true, showable = false),
+            PlaybackMath.Candidate("other", isPlaying = false, hasMetadata = true),
+            PlaybackMath.Candidate("music", isPlaying = false, hasMetadata = true),
+        )
+        assertEquals(2, PlaybackMath.choose(c, emptySet(), lastPlaying = "music"))
+        assertEquals(1, PlaybackMath.choose(c, emptySet(), lastPlaying = null))
+        assertEquals(1, PlaybackMath.choose(c, emptySet(), lastPlaying = "stopped"))
+        assertFalse(PlaybackMath.isShowableState(PlaybackState.STATE_STOPPED))
+        assertTrue(PlaybackMath.isShowableState(PlaybackState.STATE_PAUSED))
+    }
+
+    @Test fun artSampling() {
+        assertEquals(1, PlaybackMath.sampleSize(500, 500, 512))
+        assertEquals(1, PlaybackMath.sampleSize(1000, 1000, 512))
+        assertEquals(2, PlaybackMath.sampleSize(1024, 1024, 512))
+        assertEquals(4, PlaybackMath.sampleSize(3000, 2000, 512))
+        assertTrue(PlaybackMath.isLocalArtUri("content://media/external/audio/albumart/3"))
+        assertTrue(PlaybackMath.isLocalArtUri("android.resource://pkg/drawable/art"))
+        assertFalse(PlaybackMath.isLocalArtUri("https://example.com/a.jpg"))
+        assertFalse(PlaybackMath.isLocalArtUri("nonsense"))
+    }
 }

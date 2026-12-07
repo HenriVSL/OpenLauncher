@@ -29,7 +29,7 @@ data class MediaInfo(
 
 /**
  * Media sessions seen through the notification listener. The card talks only to this interface so
- * the notifications package's MediaSessionWatcher can replace [SystemMediaSource] (see [MediaSources]).
+ * it doesn't depend on the notifications package directly ([MediaSessionWatcherAdapter], see [MediaSources]).
  */
 interface MediaSource {
     /** The session to show: a playing one first, else the most recent paused one. Null when none. */
@@ -51,14 +51,12 @@ interface MediaSource {
 }
 
 /**
- * The process-wide [MediaSource]. Swap-in point for the notifications package: set [factory]
- * (e.g. `MediaSources.factory = { MediaSessionWatcherSource(it) }`) before the first [get].
+ * The process-wide [MediaSource]: an adapter over notifications.MediaSessionWatcher. [factory] is
+ * a test seam; set it before the first [get].
  */
 object MediaSources {
-    /** Fully qualified name of the notification listener whose access the session API needs. */
-    const val LISTENER_CLASS = "org.openlauncher.notifications.LauncherNotificationListener"
 
-    @Volatile var factory: (Context) -> MediaSource = { SystemMediaSource(it) }
+    @Volatile var factory: (Context) -> MediaSource = { MediaSessionWatcherAdapter(it) }
 
     @Volatile private var instance: MediaSource? = null
 

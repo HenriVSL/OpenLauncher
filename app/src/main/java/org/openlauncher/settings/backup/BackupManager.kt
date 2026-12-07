@@ -12,6 +12,8 @@ import org.openlauncher.data.Prefs
 import org.openlauncher.data.UsageStore
 import org.openlauncher.actions.ActionLabels
 import org.openlauncher.drawer.DrawerGroupStore
+import org.openlauncher.feed.cards.CardRepository
+import org.openlauncher.integrations.IntegrationStore
 import org.openlauncher.icons.IconOverrides
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
@@ -61,7 +63,10 @@ class BackupManager(context: Context) {
     private fun extraPrefs(name: String): SharedPreferences = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     /** The other preference files that hold user customisation, by file name. */
-    fun extraFilesMap(): Map<String, Map<String, Any?>> = EXTRA_PREFS_FILES.associateWith { extraPrefs(it).all }
+    fun extraFilesMap(): Map<String, Map<String, Any?>> = EXTRA_PREFS_FILES.associateWith { name ->
+        val skip = EXCLUDED_KEYS[name].orEmpty()
+        extraPrefs(name).all.filterKeys { it !in skip }
+    }
 
     /** Writes extra preference files; [clearFirst] also empties files missing from [files]. */
     fun applyExtraFiles(files: Map<String, Map<String, Any?>>, clearFirst: Boolean) {
@@ -229,7 +234,16 @@ class BackupManager(context: Context) {
 
     companion object {
         /** Preference files besides the main settings file that backups and exports carry. */
-        val EXTRA_PREFS_FILES = listOf(DrawerGroupStore.FILE, IconOverrides.FILE, ActionLabels.LABEL_FILE)
+        // openlauncher_quickstart (first-run state) is deliberately not backed up.
+        val EXTRA_PREFS_FILES = listOf(
+            DrawerGroupStore.FILE, IconOverrides.FILE, ActionLabels.LABEL_FILE,
+            CardRepository.FILE, IntegrationStore.FILE,
+        )
+
+        /** Device-derived caches left out of backups (the calendar index holds event data and is rebuilt on Refresh). */
+        val EXCLUDED_KEYS: Map<String, Set<String>> = mapOf(
+            IntegrationStore.FILE to setOf(IntegrationStore.KEY_CALENDAR_INDEX, IntegrationStore.KEY_CALENDAR_REFRESHED),
+        )
     }
 
     private fun writeTyped(sp: SharedPreferences, entries: Map<String, Any?>, clearFirst: Boolean) {

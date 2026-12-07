@@ -15,6 +15,8 @@ import org.openlauncher.actions.Gesture
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.drawer.DrawerControllerImpl
+import org.openlauncher.feed.FeedController
+import org.openlauncher.feed.FeedControllerImpl
 import org.openlauncher.folder.FolderControllerImpl
 import org.openlauncher.home.HomeControllerImpl
 import org.openlauncher.popup.PopupControllerImpl
@@ -22,9 +24,10 @@ import org.openlauncher.search.SearchControllerImpl
 import org.openlauncher.widgets.WidgetControllerImpl
 
 /**
- * The HOME activity. Builds four stacked layers and hands each to its feature controller:
+ * The HOME activity. Builds five stacked layers and hands each to its feature controller:
  *
  *  1. [homeLayer]    desktop pages, dock, page indicator, desktop search bar (home package)
+ *  1b. [feedLayer]   the feed page left of the first home page (feed package)
  *  2. [drawerLayer]  the app drawer (drawer package)
  *  3. [searchLayer]  the search window (search package)
  *  4. [overlayLayer] popups, folder windows, widget sheet, drag visuals (popup/folder/widgets/home)
@@ -35,6 +38,7 @@ class Launcher : AppCompatActivity() {
 
     lateinit var root: FrameLayout; private set
     lateinit var homeLayer: FrameLayout; private set
+    lateinit var feedLayer: FrameLayout; private set
     lateinit var drawerLayer: FrameLayout; private set
     lateinit var searchLayer: FrameLayout; private set
     lateinit var overlayLayer: FrameLayout; private set
@@ -47,6 +51,7 @@ class Launcher : AppCompatActivity() {
     lateinit var folders: FolderController; private set
     lateinit var widgets: WidgetController; private set
     lateinit var actions: ActionController; private set
+    lateinit var feed: FeedController; private set
 
     /**
      * Receives every touch event before normal dispatch. Return true to consume it. Used by the
@@ -66,6 +71,7 @@ class Launcher : AppCompatActivity() {
         if (::home.isInitialized) {
             home.reloadSettings()
             drawer.reloadSettings()
+            feed.reloadSettings()
         }
     }
 
@@ -76,6 +82,7 @@ class Launcher : AppCompatActivity() {
 
         root = FrameLayout(this)
         homeLayer = layer()
+        feedLayer = layer()
         drawerLayer = layer()
         searchLayer = layer()
         overlayLayer = layer()
@@ -90,6 +97,7 @@ class Launcher : AppCompatActivity() {
         drawer = DrawerControllerImpl(this, drawerLayer)
         search = SearchControllerImpl(this, searchLayer)
         actions = ActionControllerImpl(this)
+        feed = FeedControllerImpl(this, feedLayer)
         homeImpl.start()
 
         app.prefs.registerOnSharedPreferenceChangeListener(prefsListener)
@@ -100,6 +108,7 @@ class Launcher : AppCompatActivity() {
             if (firstTheme) { firstTheme = false; return@observe }
             home.reloadSettings()
             drawer.reloadSettings()
+            feed.reloadSettings()
             org.openlauncher.theme.SystemBars.apply(this)
         }
 
@@ -120,6 +129,7 @@ class Launcher : AppCompatActivity() {
     override fun onDestroy() {
         themeHandle?.close()
         app.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        if (::feed.isInitialized) feed.destroy()
         super.onDestroy()
     }
 
@@ -127,6 +137,11 @@ class Launcher : AppCompatActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (touchInterceptor?.invoke(ev) == true) return true
+        // The feed sees touches before home. With Feed -> Show before first page on, a rightward
+        // swipe on page 0 (or from the left edge with Edge swipe) opens the feed, so the Swipe
+        // right gesture does not fire there; with the feed off, feed.dispatchTouchEvent never
+        // claims a gesture and Swipe right keeps working on every page.
+        if (::feed.isInitialized && feed.dispatchTouchEvent(ev)) return true
         return super.dispatchTouchEvent(ev)
     }
 
@@ -138,6 +153,7 @@ class Launcher : AppCompatActivity() {
         widgets.isSheetShowing && !home.isInEditMode -> { widgets.hideSheet(); true }
         search.isOpen -> search.onBackPressed().also { if (!it) search.close() } || true
         drawer.isOpen -> drawer.onBackPressed().also { if (!it) drawer.close() } || true
+        feed.isOpen -> feed.onBackPressed()
         home.onBackPressed() -> true
         else -> false
     }
@@ -162,6 +178,7 @@ class Launcher : AppCompatActivity() {
         if (widgets.isSheetShowing) widgets.hideSheet()
         if (search.isOpen) search.close()
         if (drawer.isOpen) drawer.close(animate)
+        if (feed.isOpen) feed.close(animate)
         if (home.isInEditMode) home.exitEditMode()
     }
 

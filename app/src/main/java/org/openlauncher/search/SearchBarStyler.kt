@@ -9,6 +9,7 @@ import android.content.res.ColorStateList
 import android.speech.RecognizerIntent
 import android.util.TypedValue
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -28,74 +29,136 @@ import org.openlauncher.ui.SearchBarView
 import org.openlauncher.util.AppActions
 
 /**
- * Applies the Search bars settings (DESIGN.md → Search → Search bars) to a [SearchBarView]:
- * corner radius and the right-hand icon (Voice search, Play Store, Google app, App drawer, Date or
- * none; there is no Assistant button). Home, drawer and feed call this after creating their bar and
- * again from reloadSettings().
+ * Applies the Search bars settings (DESIGN.md → Search → Search bars) to a search bar: corner
+ * radius, colours, logo, the right-hand icon (Voice search, Play Store, Google app, App drawer,
+ * Date or none; there is no Assistant button) and the search interface. Each of the three bars
+ * ([Bar]) reads its own settings keys. Home and feed call [apply] after creating their
+ * [SearchBarView] and again from reloadSettings(); the drawer's own field uses [styleFor],
+ * [applyRightIcon] and [handOff].
  *
  * With [openSearchOnClick] the bar body also opens the search window; owners that need their own
- * click handling (e.g. the Google-app hand-off) pass false and set a listener themselves.
+ * click handling pass false and set a listener themselves.
  */
 object SearchBarStyler {
     private const val PKG_PLAY_STORE = "com.android.vending"
     private const val PKG_GOOGLE = "com.google.android.googlequicksearchbox"
 
-    fun apply(bar: SearchBarView, launcher: Launcher, openSearchOnClick: Boolean = true) {
-        val prefs = launcher.app.prefs
-        val x = SettingsExtraPrefs
-        val surface = StyleSurface.SEARCHBAR_DESKTOP
-        bar.cornerRadiusDp = prefs[Prefs.SEARCHBAR_RADIUS]
+    /** The three independently styled bars. */
+    enum class Bar(val surface: StyleSurface) {
+        DESKTOP(StyleSurface.SEARCHBAR_DESKTOP),
+        DRAWER(StyleSurface.SEARCHBAR_DRAWER),
+        FEED(StyleSurface.SEARCHBAR_FEED),
+    }
 
-        // Colours (Style → <surface> search bar) from the theming engine: palette or custom
-        // surface/text/accent with the bar's transparency. Before showDate, which reads the hint colour.
-        val colors = LauncherTheme.get(launcher).colors(surface)
-        ThemeViews.searchBar(bar, colors)
-        val accent = colors.accent
-        when (prefs[x.SEARCHBAR_DESKTOP_LOGO]) {
+    /**
+     * One bar's settings. Colours are null where the user kept the system colour, so each owner
+     * can fall back to its own surface's palette. [surfaceAlpha] (0–255) is the bar transparency.
+     */
+    data class BarStyle(
+        val radiusDp: Int,
+        val rightIcon: SearchBarRightIcon,
+        val logo: SearchBarLogo,
+        val searchInterface: SearchInterface,
+        val surfaceColor: Int?,
+        val textColor: Int?,
+        val accentColor: Int?,
+        val surfaceAlpha: Int,
+    ) {
+        /** [base] with this bar's transparency applied. */
+        fun withAlpha(base: Int): Int = (((base ushr 24) * surfaceAlpha / 255) shl 24) or (base and 0xFFFFFF)
+    }
+
+    fun styleFor(prefs: android.content.SharedPreferences, which: Bar): BarStyle {
+        val x = SettingsExtraPrefs
+        val s = which.surface
+        fun custom(p: org.openlauncher.data.IntPref) = prefs[p].takeIf { it != x.SYSTEM_COLOR }
+        return BarStyle(
+            radiusDp = prefs[when (which) { Bar.DESKTOP -> Prefs.SEARCHBAR_RADIUS; Bar.DRAWER -> x.SEARCHBAR_DRAWER_RADIUS; Bar.FEED -> x.SEARCHBAR_FEED_RADIUS }],
+            rightIcon = prefs[when (which) { Bar.DESKTOP -> Prefs.SEARCHBAR_RIGHT_ICON; Bar.DRAWER -> x.SEARCHBAR_DRAWER_RIGHT_ICON; Bar.FEED -> x.SEARCHBAR_FEED_RIGHT_ICON }],
+            logo = prefs[when (which) { Bar.DESKTOP -> x.SEARCHBAR_DESKTOP_LOGO; Bar.DRAWER -> x.SEARCHBAR_DRAWER_LOGO; Bar.FEED -> x.SEARCHBAR_FEED_LOGO }],
+            searchInterface = prefs[when (which) { Bar.DESKTOP -> x.SEARCHBAR_DESKTOP_INTERFACE; Bar.DRAWER -> x.SEARCHBAR_DRAWER_INTERFACE; Bar.FEED -> x.SEARCHBAR_FEED_INTERFACE }],
+            surfaceColor = custom(x.surfaceColor(s)),
+            textColor = custom(x.textColor(s)),
+            accentColor = custom(x.accentColor(s)),
+            surfaceAlpha = (255 * (100 - prefs[x.transparency(s)].coerceIn(0, 100)) / 100f).toInt(),
+        )
+    }
+
+    /**
+     * Styles [bar] as [which]. With [colors] false the owner has already set surface, hint and icon
+     * colours from its own palette (the feed follows its light/dark theme); the colour logo and the
+     * right-hand icon are still applied on top.
+     */
+    fun apply(bar: SearchBarView, launcher: Launcher, which: Bar = Bar.DESKTOP, openSearchOnClick: Boolean = true, colors: Boolean = true) {
+        val st = styleFor(launcher.app.prefs, which)
+        bar.cornerRadiusDp = st.radiusDp
+
+        // Colours (Style → <bar> search bar) from the theming engine: the bar's palette roles with
+        // its custom surface/text/accent and transparency on top. Before the right icon, whose
+        // date reads the hint colour.
+        val c = LauncherTheme.get(launcher).colors(which.surface)
+        if (colors) ThemeViews.searchBar(bar, c)
+        val accent = c.accent
+        bar.logo.imageTintList = ColorStateList.valueOf(bar.iconColor)
+        when (st.logo) {
             SearchBarLogo.COLOR -> { bar.logo.visibility = View.VISIBLE; bar.logo.imageTintList = ColorStateList.valueOf(accent) }
             SearchBarLogo.MONOCHROME -> bar.logo.visibility = View.VISIBLE
             SearchBarLogo.NONE -> bar.logo.visibility = View.GONE
         }
 
         if (openSearchOnClick) {
-            val google = prefs[x.SEARCHBAR_DESKTOP_INTERFACE] == SearchInterface.GOOGLE_APP
-            bar.setOnClickListener { if (!(google && openGoogleSearch(launcher, bar))) launcher.search.open() }
+            bar.setOnClickListener { handOff(launcher, bar, which, "") }
         }
-        applyRightIcon(bar, launcher, prefs[Prefs.SEARCHBAR_RIGHT_ICON])
+        applyRightIcon(bar.rightIcon, bar, launcher, st.rightIcon, bar.hint.currentTextColor) { bar.rightIconIsGlyph = it }
+    }
+
+    /**
+     * Opens search for [which] bar's Search interface: the Google app's search screen when chosen
+     * and installed, else the OpenLauncher search window with [query].
+     */
+    fun handOff(launcher: Launcher, source: View, which: Bar, query: String) {
+        val google = styleFor(launcher.app.prefs, which).searchInterface == SearchInterface.GOOGLE_APP
+        if (google && openGoogleSearch(launcher, source, query)) return
+        if (query.isEmpty()) launcher.search.open() else launcher.search.open(query)
     }
 
     /** Search interface → Google app: hands the tap to the Google app's search screen. */
-    private fun openGoogleSearch(launcher: Launcher, source: View): Boolean {
+    private fun openGoogleSearch(launcher: Launcher, source: View, query: String): Boolean {
         val intent = Intent("android.search.action.GLOBAL_SEARCH").setPackage(PKG_GOOGLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (query.isNotEmpty()) intent.putExtra(android.app.SearchManager.QUERY, query)
         if (intent.resolveActivity(launcher.packageManager) == null) return false
         return AppActions.startIntent(launcher, intent, source)
     }
 
-    private fun applyRightIcon(bar: SearchBarView, launcher: Launcher, choice: SearchBarRightIcon) {
-        val icon = bar.rightIcon
+    /**
+     * Sets up a right-hand [icon] for [choice]. [host] carries the Date receiver while attached,
+     * [textColor] colours the date, and [setGlyph] tells the owner whether to tint the icon
+     * (monochrome glyph) or leave it (app icon, date).
+     */
+    fun applyRightIcon(icon: ImageView, host: View, launcher: Launcher, choice: SearchBarRightIcon, textColor: Int, setGlyph: (Boolean) -> Unit) {
         val dp = launcher.resources.displayMetrics.density
         val size = (24 * dp).toInt()
         icon.visibility = View.VISIBLE
         icon.setOnClickListener(null)
         icon.isClickable = true
         (icon.layoutParams as? LinearLayout.LayoutParams)?.let { it.width = size; it.height = size; icon.layoutParams = it }
-        unregisterDateReceiver(bar)
+        unregisterDateReceiver(host)
 
         when (choice) {
             SearchBarRightIcon.VOICE -> {
-                glyph(bar, R.drawable.search_ic_mic, launcher.getString(R.string.search_voice))
+                glyph(icon, R.drawable.search_ic_mic, launcher.getString(R.string.search_voice), setGlyph)
                 icon.setOnClickListener { startVoiceSearch(launcher) }
             }
-            SearchBarRightIcon.PLAY_STORE -> appIcon(bar, launcher, PKG_PLAY_STORE)
-            SearchBarRightIcon.GOOGLE_APP -> appIcon(bar, launcher, PKG_GOOGLE)
+            SearchBarRightIcon.PLAY_STORE -> appIcon(icon, launcher, PKG_PLAY_STORE, setGlyph)
+            SearchBarRightIcon.GOOGLE_APP -> appIcon(icon, launcher, PKG_GOOGLE, setGlyph)
             SearchBarRightIcon.APP_DRAWER -> {
-                glyph(bar, R.drawable.search_ic_apps, null)
+                glyph(icon, R.drawable.search_ic_apps, null, setGlyph)
                 icon.setOnClickListener { launcher.drawer.open() }
             }
             SearchBarRightIcon.DATE -> {
-                showDate(bar, launcher)
-                registerDateReceiver(bar, launcher)
+                showDate(icon, launcher, textColor, setGlyph)
+                registerDateReceiver(icon, host, launcher, textColor, setGlyph)
                 icon.setOnClickListener {
                     val cal = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
                     AppActions.startIntent(launcher, cal, icon)
@@ -105,41 +168,41 @@ object SearchBarStyler {
         }
     }
 
-    private fun glyph(bar: SearchBarView, res: Int, description: String?) {
-        bar.rightIcon.setImageDrawable(ContextCompat.getDrawable(bar.context, res))
-        bar.rightIcon.contentDescription = description
-        bar.rightIconIsGlyph = true
+    private fun glyph(icon: ImageView, res: Int, description: String?, setGlyph: (Boolean) -> Unit) {
+        icon.setImageDrawable(ContextCompat.getDrawable(icon.context, res))
+        icon.contentDescription = description
+        setGlyph(true)
     }
 
-    private fun appIcon(bar: SearchBarView, launcher: Launcher, pkg: String) {
+    private fun appIcon(icon: ImageView, launcher: Launcher, pkg: String, setGlyph: (Boolean) -> Unit) {
         val pm = launcher.packageManager
         val launch = pm.getLaunchIntentForPackage(pkg)
         val drawable = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
         if (launch == null || drawable == null) {
-            bar.rightIcon.visibility = View.GONE
+            icon.visibility = View.GONE
             return
         }
-        bar.rightIcon.setImageDrawable(drawable)
-        bar.rightIcon.contentDescription = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)) }.getOrNull()
-        bar.rightIconIsGlyph = false
-        bar.rightIcon.setOnClickListener { AppActions.startIntent(launcher, launch, bar.rightIcon) }
+        icon.setImageDrawable(drawable)
+        icon.contentDescription = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)) }.getOrNull()
+        setGlyph(false)
+        icon.setOnClickListener { AppActions.startIntent(launcher, launch, icon) }
     }
 
-    private fun showDate(bar: SearchBarView, launcher: Launcher) {
+    private fun showDate(icon: ImageView, launcher: Launcher, textColor: Int, setGlyph: (Boolean) -> Unit) {
         val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, launcher.resources.displayMetrics)
-        bar.rightIconIsGlyph = false
-        bar.rightIcon.setImageDrawable(DateDrawable(bar.hint.currentTextColor, px))
-        (bar.rightIcon.layoutParams as? LinearLayout.LayoutParams)?.let {
+        setGlyph(false)
+        icon.setImageDrawable(DateDrawable(textColor, px))
+        (icon.layoutParams as? LinearLayout.LayoutParams)?.let {
             it.width = LinearLayout.LayoutParams.WRAP_CONTENT
-            bar.rightIcon.layoutParams = it
+            icon.layoutParams = it
         }
-        bar.rightIcon.contentDescription = null
+        icon.contentDescription = null
     }
 
     // The date label is static text; refresh it when the day or time zone changes while attached.
-    private fun registerDateReceiver(bar: SearchBarView, launcher: Launcher) {
+    private fun registerDateReceiver(icon: ImageView, bar: View, launcher: Launcher, textColor: Int, setGlyph: (Boolean) -> Unit) {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = showDate(bar, launcher)
+            override fun onReceive(context: Context, intent: Intent) = showDate(icon, launcher, textColor, setGlyph)
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -153,7 +216,7 @@ object SearchBarStyler {
                 if (registered) return
                 ContextCompat.registerReceiver(v.context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                 registered = true
-                showDate(bar, launcher)
+                showDate(icon, launcher, textColor, setGlyph)
             }
             override fun onViewDetachedFromWindow(v: View) {
                 if (!registered) return
@@ -166,7 +229,7 @@ object SearchBarStyler {
         if (bar.isAttachedToWindow) listener.onViewAttachedToWindow(bar)
     }
 
-    private fun unregisterDateReceiver(bar: SearchBarView) {
+    private fun unregisterDateReceiver(bar: View) {
         val listener = bar.getTag(R.id.search_bar_date_listener) as? View.OnAttachStateChangeListener ?: return
         listener.onViewDetachedFromWindow(bar)
         bar.removeOnAttachStateChangeListener(listener)

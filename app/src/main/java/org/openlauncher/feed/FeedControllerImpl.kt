@@ -18,7 +18,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openlauncher.Launcher
@@ -28,7 +27,6 @@ import org.openlauncher.data.get
 import org.openlauncher.feed.media.MediaSources
 import org.openlauncher.settings.FeedTransition
 import org.openlauncher.settings.SettingsExtraPrefs
-import org.openlauncher.theme.LauncherTheme
 import org.openlauncher.theme.SystemBars
 
 /**
@@ -39,6 +37,11 @@ import org.openlauncher.theme.SystemBars
  * feed, Slide moves only the feed over home, Fade cross-fades the feed in.
  */
 class FeedControllerImpl(private val launcher: Launcher, private val container: FrameLayout) : FeedController {
+
+    private companion object {
+        /** Height of the left-edge strip taken from the system Back gesture (platform limit 200 dp). */
+        const val EDGE_EXCLUSION_DP = 200f
+    }
 
     private val app = launcher.app
     private val prefs = app.prefs
@@ -64,6 +67,12 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     private var barsOverFeed = false
     private var rowsStale = true
 
+    // Declared before init {} (which calls reloadSettings) so they are set when first used.
+    // With gesture navigation the system Back gesture owns the left edge, so Edge swipe never
+    // reached us. Exclude a strip there (the platform allows up to 200 dp per edge).
+    private val edgeLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyEdgeExclusion() }
+    private var edgeExcluded = false
+
     override val isEnabled: Boolean get() = prefs[Prefs.FEED_ENABLED]
     override val isOpen: Boolean get() = _progress.value > 0f
     override val view: View? get() = feedView
@@ -75,8 +84,6 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         container.visibility = View.GONE
         SystemBars.setExtraSurface(launcher) { config?.takeIf { barsOverFeed && it.enabled }?.colors?.wantsLightBars }
         reloadSettings()
-        // Theme changes (wallpaper, schedule, dark mode, Style colours) restyle the page live.
-        scope.launch { LauncherTheme.get(launcher).state.drop(1).collect { reloadSettings() } }
         // Ranked rows follow launches and installs; refresh lazily (when next shown) if hidden.
         scope.launch {
             combine(app.usage.version, app.apps.apps, app.hiddenApps.hidden) { _, _, _ -> }.collect {
@@ -89,6 +96,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     // ---- Settings / view lifecycle ----
 
     override fun reloadSettings() {
+        updateEdgeExclusion()
         val enabled = prefs[Prefs.FEED_ENABLED]
         if (!enabled) {
             if (config?.enabled != false) {
@@ -105,10 +113,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             night = night,
             colors = FeedColors.resolve(themed, prefs),
             columns = prefs[Prefs.HOME_COLUMNS].coerceIn(3, 8),
-            searchKey = listOf(
-                prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RADIUS], prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RIGHT_ICON],
-                prefs[Prefs.SEARCHBAR_RADIUS], prefs[Prefs.SEARCHBAR_RIGHT_ICON],
-            ),
+            searchKey = listOf(org.openlauncher.search.SearchBarStyler.styleFor(prefs, org.openlauncher.search.SearchBarStyler.Bar.FEED)),
         )
         val old = config
         config = next
@@ -118,6 +123,25 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             return
         }
         buildView(themed, next)
+    }
+
+
+    private fun updateEdgeExclusion() {
+        val want = prefs[Prefs.FEED_ENABLED] && prefs[Prefs.FEED_EDGE_SWIPE]
+        if (want == edgeExcluded) return
+        edgeExcluded = want
+        val root = launcher.root
+        if (want) root.addOnLayoutChangeListener(edgeLayoutListener) else root.removeOnLayoutChangeListener(edgeLayoutListener)
+        applyEdgeExclusion()
+    }
+
+    private fun applyEdgeExclusion() {
+        val root = launcher.root
+        val rects = if (edgeExcluded && root.height > 0) {
+            val r = FeedLogic.edgeExclusion(root.width, root.height, FeedLogic.EDGE_DP * dp, EDGE_EXCLUSION_DP * dp)
+            listOf(android.graphics.Rect(r[0], r[1], r[2], r[3]))
+        } else emptyList()
+        ViewCompat.setSystemGestureExclusionRects(root, rects)
     }
 
     private fun dummyColors() = FeedColors(0, 0, CardStyle(0, 0, 0, 0), 0, 0, 0)
@@ -145,6 +169,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
 
     override fun destroy() {
         SystemBars.setExtraSurface(launcher, null)
+        launcher.root.removeOnLayoutChangeListener(edgeLayoutListener)
         cancelAnim()
         applyProgress(0f)
         removeView()
@@ -222,7 +247,12 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             addListener(object : AnimatorListenerAdapter() {
                 var cancelled = false
                 override fun onAnimationCancel(animation: Animator) { cancelled = true }
-                override fun onAnimationEnd(animation: Animator) { if (!cancelled) applyProgress(target) }
+                override fun onAnimationEnd(animation: Animator) {
+                    // A finished animator must not linger in [anim]: the swipe-in tracker and
+                    // toggle() treat a non-null [anim] as "still animating" and ignore input.
+                    if (anim === animation) anim = null
+                    if (!cancelled) applyProgress(target)
+                }
             })
             start()
         }

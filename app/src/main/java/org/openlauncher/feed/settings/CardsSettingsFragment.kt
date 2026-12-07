@@ -4,7 +4,6 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -21,7 +20,6 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -386,7 +384,7 @@ class CardsSettingsFragment : Fragment() {
 
     private fun mediaRows(rows: SettingsRows, id: String, card: Card) {
         val ctx = rows.ctx
-        val granted = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+        val granted = org.openlauncher.notifications.NotificationAccess.isAccessGranted(ctx)
         rows.action(
             getString(R.string.feed_media_access),
             getString(if (granted) R.string.feed_media_access_granted else R.string.feed_media_access_missing),
@@ -404,13 +402,7 @@ class CardsSettingsFragment : Fragment() {
     }
 
     private fun openListenerSettings() {
-        val ctx = requireContext()
-        val detail = if (Build.VERSION.SDK_INT >= 30) {
-            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, android.content.ComponentName(ctx, MediaSources.LISTENER_CLASS).flattenToString())
-        } else null
-        val fallback = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        runCatching { startActivity(detail ?: fallback) }.onFailure { runCatching { startActivity(fallback) } }
+        org.openlauncher.notifications.NotificationAccess.openSettings(requireActivity())
     }
 
     private fun imageRows(rows: SettingsRows, id: String, card: Card) {

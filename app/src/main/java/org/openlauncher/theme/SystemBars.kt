@@ -34,6 +34,18 @@ object SystemBarLogic {
         if (surfaceDarkIcons != null) BarIcons(surfaceDarkIcons, surfaceDarkIcons)
         else BarIcons(homeDarkIcons && transparentStatus, homeDarkIcons && transparentNav)
 
+    /**
+     * Dark icons over a surface of L* [surfaceTone] drawn at [alpha] (0–255) over the wallpaper:
+     * the blended tone decides. Wallpaper tone is taken as 90 (light), 10 (dark) or 50 (unknown);
+     * exactly 50 gives light icons, so a fully transparent surface over an unknown wallpaper keeps
+     * the old "unknown → light icons" rule.
+     */
+    fun darkIconsOver(surfaceTone: Double, alpha: Int, wallpaperLight: Boolean?): Boolean {
+        val a = alpha.coerceIn(0, 255) / 255.0
+        val wallpaperTone = when (wallpaperLight) { true -> 90.0; false -> 10.0; null -> 50.0 }
+        return a * surfaceTone + (1 - a) * wallpaperTone > 50.0
+    }
+
     /** Immersive folder scrim: the folder surface over the (blurred) home, see [FOLDER_SCRIM_ALPHA]. */
     fun folderScrim(folder: SurfaceColors): Int = ColorScience.withAlpha(folder.surface, FOLDER_SCRIM_ALPHA)
 

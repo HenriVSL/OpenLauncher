@@ -96,8 +96,8 @@ data class HomeConfig(
             PaddingStep.NONE -> 0
             PaddingStep.SMALL -> 8
             PaddingStep.MEDIUM -> 16
-            PaddingStep.LARGE -> 28
-            PaddingStep.XLARGE -> 40
+            PaddingStep.LARGE -> 32
+            PaddingStep.XLARGE -> 48
             PaddingStep.AUTO -> auto
         }
     }

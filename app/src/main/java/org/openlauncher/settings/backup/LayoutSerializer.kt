@@ -129,6 +129,9 @@ object LayoutSerializer {
         return ImportPlan(renumbered, skipped)
     }
 
+    /** Custom icon references that mean the same on another device: icon-pack and built-in icons. */
+    fun isPortableIconRef(ref: String): Boolean = ref.startsWith("pack:") || ref.startsWith("builtin:")
+
     /** Reads the "format" field of any OpenLauncher JSON file, or null when it is not one. */
     fun formatOf(json: String): String? =
         runCatching { (Json.parse(json) as? Map<*, *>)?.get("format") as? String }.getOrNull()
@@ -166,8 +169,8 @@ object LayoutSerializer {
             if (i.appWidgetId != -1) m["appWidgetId"] = i.appWidgetId
             i.customIcon?.let { m["customIcon"] = it }
         } else {
-            // Icon-pack references are portable; app-keyed and file icons are not.
-            i.customIcon?.takeIf { it.startsWith("pack:") }?.let { m["customIcon"] = it }
+            // Icon-pack and built-in references are portable; app-keyed and file icons are not.
+            i.customIcon?.takeIf { isPortableIconRef(it) }?.let { m["customIcon"] = it }
         }
         return m
     }

@@ -57,8 +57,7 @@ class ActionControllerImpl(private val launcher: Launcher) : ActionController {
         LauncherAction.NONE, LauncherAction.JUMP_TO_PAGE -> false
         // An Icon binding only gives a dock/desktop button its look; it has no action of its own.
         LauncherAction.ICON -> false
-        // The feed page is not built yet.
-        LauncherAction.FEED -> false
+        LauncherAction.FEED -> launcher.feed.toggle()
         LauncherAction.APP_DRAWER -> { launcher.drawer.open(); true }
         LauncherAction.EXPAND_NOTIFICATIONS -> SystemActions.expandNotifications(launcher)
         LauncherAction.EXPAND_QUICK_SETTINGS -> SystemActions.expandQuickSettings(launcher)

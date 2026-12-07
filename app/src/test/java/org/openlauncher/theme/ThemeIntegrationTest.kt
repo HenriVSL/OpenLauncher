@@ -60,6 +60,21 @@ class ThemeIntegrationTest {
     }
 
     @Test
+    fun translucentSurfaceBlendsWithWallpaperForBarIcons() {
+        // Opaque: the surface alone decides.
+        assertTrue(SystemBarLogic.darkIconsOver(98.0, 255, false))
+        assertFalse(SystemBarLogic.darkIconsOver(6.0, 255, true))
+        // Fully transparent: the wallpaper decides; unknown → light icons.
+        assertTrue(SystemBarLogic.darkIconsOver(6.0, 0, true))
+        assertFalse(SystemBarLogic.darkIconsOver(98.0, 0, null))
+        // Feed default (50 %): a light feed stays light even over a dark or unknown wallpaper,
+        // a dark feed stays dark over a light one.
+        assertTrue(SystemBarLogic.darkIconsOver(98.0, 128, false))
+        assertTrue(SystemBarLogic.darkIconsOver(98.0, 128, null))
+        assertFalse(SystemBarLogic.darkIconsOver(6.0, 128, true))
+    }
+
+    @Test
     fun formatMinutes() {
         assertEquals("07:05", ThemeModeLogic.formatMinutes(425))
         assertEquals("00:00", ThemeModeLogic.formatMinutes(24 * 60))

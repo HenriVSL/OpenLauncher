@@ -59,11 +59,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER_APP" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.SECONDARY_HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -210,6 +205,30 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.OpenLauncher.Settings" />
         <!-- ==== end Quick start area ==== -->
+
+        <!-- ==== Secondary display home (secondary package) ==== -->
+        <!-- Launcher is singleTask, which the system can't start on a second display; this
+             activity owns SECONDARY_HOME. singleTop (not singleTask) so each display gets its own
+             instance while Home on a display reuses that display's instance. -->
+        <activity
+            android:name=".secondary.SecondaryLauncher"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:excludeFromRecents="true"
+            android:stateNotNeeded="true"
+            android:taskAffinity=""
+            android:label="@string/secondary_title"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:theme="@style/Theme.OpenLauncher.Home">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.SECONDARY_HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- ==== end Secondary display home ==== -->
 
     </application>
 

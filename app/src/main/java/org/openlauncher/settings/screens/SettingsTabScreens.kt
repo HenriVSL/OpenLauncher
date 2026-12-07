@@ -1,17 +1,12 @@
 package org.openlauncher.settings.screens
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.openlauncher.BuildConfig
 import org.openlauncher.R
@@ -23,6 +18,8 @@ import org.openlauncher.data.IconShape
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.data.set
+import org.openlauncher.notifications.NotificationAccess
+import org.openlauncher.notifications.TestNotification
 import org.openlauncher.settings.HideAppsFragment
 import org.openlauncher.settings.SearchProviderList
 import org.openlauncher.settings.SearchProvidersFragment
@@ -70,15 +67,14 @@ object SettingsTabScreens {
         Screen(S.SEARCHBAR_DESKTOP, R.string.settings_searchbar_desktop, build = { searchBar(Bar.DESKTOP) }),
         Screen(S.SEARCHBAR_DRAWER, R.string.settings_searchbar_drawer, build = { searchBar(Bar.DRAWER) }),
         Screen(S.SEARCHBAR_FEED, R.string.settings_searchbar_feed, build = { searchBar(Bar.FEED) }),
-        Screen(S.CARDS, R.string.settings_cards, build = { info(R.string.settings_cards_placeholder) }),
+        Screen(S.CARDS, R.string.settings_cards, fragment = { org.openlauncher.feed.settings.CardsSettingsFragment() }),
         Screen(S.LOOK_FEEL, R.string.settings_look_feel, build = { lookFeel() }),
         Screen(S.POPUP_MENU, R.string.settings_popup_menu, build = { popupMenu() }),
         Screen(S.GESTURES, R.string.settings_gestures, build = { gestures() }),
         Screen(S.FEED, R.string.settings_feed, build = { feed() }),
-        Screen(S.INTEGRATIONS, R.string.settings_integrations, build = { info(R.string.settings_integrations_placeholder) }),
+        Screen(S.INTEGRATIONS, R.string.settings_integrations, fragment = { org.openlauncher.integrations.IntegrationsSettingsFragment() }),
         Screen(S.BADGES, R.string.settings_badges, build = { badges() }),
         Screen(S.BACKUP, R.string.settings_backup, build = { backup() }),
-        Screen(S.QUICK_START, R.string.settings_quick_start, build = { info(R.string.settings_quick_start_placeholder) }),
         Screen(S.ABOUT, R.string.settings_about, build = { about() }),
     )
 
@@ -426,40 +422,24 @@ object SettingsTabScreens {
         action(R.string.settings_badges_test, { it.getString(R.string.settings_badges_test_summary) }) { postTestNotification(it) }.enabledWhen(on)
     }
 
-    private fun hasListenerAccess(ctx: Context) =
-        NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    private fun hasListenerAccess(ctx: Context) = NotificationAccess.isAccessGranted(ctx)
 
+    /** OpenLauncher's own notification-access detail page (falls back to the listener list). */
     private fun openListenerSettings(host: SettingsHost) {
-        runCatching { host.activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        NotificationAccess.openSettings(host.activity)
     }
-
-    private const val TEST_CHANNEL = "settings_test_badge"
 
     private fun postTestNotification(host: SettingsHost) {
         val ctx = host.activity
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            host.requestPermission(Manifest.permission.POST_NOTIFICATIONS) { if (it) postTestNotification(host) }
+        if (TestNotification.needsPermission(ctx)) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                host.requestPermission(Manifest.permission.POST_NOTIFICATIONS) { if (it) postTestNotification(host) }
+            }
             return
         }
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(TEST_CHANNEL, ctx.getString(R.string.settings_badges_test_channel), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { setShowBadge(true) }
-        )
-        val open = android.app.PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, SettingsActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE,
-        )
-        val n = NotificationCompat.Builder(ctx, TEST_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(ctx.getString(R.string.settings_badges_test))
-            .setContentText(ctx.getString(R.string.settings_badges_test_text))
-            .setNumber(1)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        runCatching { nm.notify(TEST_CHANNEL.hashCode(), n) }
+        TestNotification.post(ctx)
+        // Without listener access the badge can't appear; say why instead of doing nothing.
+        if (!hasListenerAccess(ctx)) openListenerSettings(host)
     }
 
     // ---- Backup & restore ----

@@ -56,10 +56,16 @@ import org.openlauncher.data.SearchMode
 import org.openlauncher.data.WebSuggestions
 import org.openlauncher.data.get
 import org.openlauncher.data.set
+import org.openlauncher.feed.FeedColors
+import org.openlauncher.feed.cards.CardSurface
+import org.openlauncher.feed.cards.CardsHost
+import org.openlauncher.integrations.IntegrationResult
+import org.openlauncher.integrations.IntegrationSearchSource
 import org.openlauncher.model.AppInfo
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.notifications.BadgeBinder
 import org.openlauncher.search.logic.Matcher
 import org.openlauncher.search.logic.Matcher.Ranked
 import org.openlauncher.search.logic.Microresult
@@ -126,10 +132,14 @@ internal class SearchWindow(
     private val sFolders = section()
     private val sContacts = section()
     private val sShortcuts = section()
+    private val sIntegrations = section()
     private val sMicro = section()
     private val sProviders = section()
     private val sRecent = section()
     private val sWeb = section()
+    /** Cards with "Search" among their surfaces; shown while the query is empty. */
+    private val cards = CardsHost(launcher, CardSurface.SEARCH, FeedColors.cardStyleFor(launcher))
+    private val integrations = IntegrationSearchSource.get(launcher)
 
     // ---- state ----
     private var query = ""
@@ -139,6 +149,7 @@ internal class SearchWindow(
     private var micro: List<Microresult> = emptyList()
     private var localJob: Job? = null
     private var contactsJob: Job? = null
+    private var integrationsJob: Job? = null
     private var webJob: Job? = null
     private var dismissed = false
 
@@ -219,7 +230,10 @@ internal class SearchWindow(
 
         results.orientation = LinearLayout.VERTICAL
         results.setPadding(0, ui.dp(4), 0, ui.dp(16))
-        for (s in listOf(sTopHit, sApps, sFolders, sContacts, sShortcuts, sMicro, sProviders, sRecent, sWeb)) {
+        results.addView(cards.view, ui.matchParentWidth().apply {
+            leftMargin = ui.dp(12); rightMargin = ui.dp(12); topMargin = ui.dp(8)
+        })
+        for (s in listOf(sTopHit, sApps, sFolders, sContacts, sShortcuts, sIntegrations, sMicro, sProviders, sRecent, sWeb)) {
             results.addView(s, ui.matchParentWidth())
         }
         scroll.isVerticalScrollBarEnabled = false
@@ -338,7 +352,9 @@ internal class SearchWindow(
 
         localJob?.cancel()
         contactsJob?.cancel()
+        integrationsJob?.cancel()
         webJob?.cancel()
+        cards.view.visibility = if (text.isBlank()) View.VISIBLE else View.GONE
 
         if (text.isBlank()) {
             showEmptyState()
@@ -347,6 +363,7 @@ internal class SearchWindow(
         sProviders.visibility = if (providers.isEmpty()) View.GONE else View.VISIBLE
         runLocal(text)
         runContacts(text)
+        runIntegrations(text)
         runWeb(text)
     }
 
@@ -402,7 +419,7 @@ internal class SearchWindow(
     private fun showEmptyState() {
         topHit = null
         micro = emptyList()
-        for (s in listOf(sTopHit, sFolders, sContacts, sShortcuts, sMicro, sWeb)) s.removeAllViews()
+        for (s in listOf(sTopHit, sFolders, sContacts, sShortcuts, sIntegrations, sMicro, sWeb)) s.removeAllViews()
         sProviders.visibility = View.GONE
         val frequent = app.usage.top(columns * 2) { !it.startsWith("sc:") }
             .mapNotNull { AppKey.unflatten(it) }
@@ -449,6 +466,33 @@ internal class SearchWindow(
         if (granted) runContacts(query) else {
             sContacts.removeAllViews()
             if (query.trim().length >= 2) renderContactsPermissionRow()
+        }
+    }
+
+    /** Settings → Integrations (Calendar events, Sesame shortcuts); skipped when none is connected. */
+    private fun runIntegrations(q: String) {
+        if (!integrations.hasConnected) {
+            sIntegrations.removeAllViews()
+            return
+        }
+        integrationsJob = scope.launch {
+            delay(CONTACTS_DEBOUNCE_MS)
+            val hits = withContext(Dispatchers.IO) { runCatching { integrations.query(q) }.getOrDefault(emptyList()) }
+            if (q == query) renderIntegrations(hits)
+        }
+    }
+
+    private fun renderIntegrations(list: List<IntegrationResult>) {
+        sIntegrations.removeAllViews()
+        if (list.isEmpty()) return
+        sIntegrations.addView(ui.header(launcher.getString(IntegrationSearchSource.SECTION_TITLE)))
+        for (hit in list) {
+            val row = ui.row(hit.icon, hit.title, hit.subtitle?.takeIf { it.isNotBlank() }, iconSizeDp = 32)
+            row.setOnClickListener {
+                if (hit.launch(launcher, row)) controller.closeNow()
+                else Toast.makeText(launcher, R.string.search_cant_open, Toast.LENGTH_SHORT).show()
+            }
+            sIntegrations.addView(row, ui.matchParentWidth())
         }
     }
 
@@ -522,7 +566,10 @@ internal class SearchWindow(
         if (items.isEmpty()) return
         if (header != null) sApps.addView(ui.header(header))
         val cells = items.map { r ->
-            iconCell(ui.fresh(app.icons.get(r.item.key)), SearchUi.bold(r.item.label, r.match.indices)).also { attachAppGestures(it, r.item) }
+            iconCell(ui.fresh(app.icons.get(r.item.key)), SearchUi.bold(r.item.label, r.match.indices)).also {
+                attachAppGestures(it, r.item)
+                BadgeBinder.bind(it, r.item.key)
+            }
         }
         addGrid(sApps, cells)
     }
