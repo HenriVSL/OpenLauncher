@@ -11,3 +11,6 @@
 .kotlin
 *.apk
 /.claude/worktrees/
+keystore.properties
+*.jks
+*.keystore
