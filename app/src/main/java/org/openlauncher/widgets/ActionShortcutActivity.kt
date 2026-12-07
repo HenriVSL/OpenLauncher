@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.lifecycle.Lifecycle
 import org.openlauncher.Launcher
 import org.openlauncher.R
+import org.openlauncher.actions.ActionLabels
 import org.openlauncher.actions.ActionPickerActivity
 import org.openlauncher.actions.LauncherAction
 
@@ -66,12 +67,15 @@ class LauncherActionShortcutActivity : Activity() {
             finish()
             return
         }
-        val label = data.getStringExtra(ActionPickerActivity.EXTRA_LABEL)?.ifEmpty { null }
+        // Icon is a drawer button; other launchers set their own icon, so it gets the apps icon here.
+        val isIcon = value == LauncherAction.ICON.id
+        val label = (if (isIcon) getString(ActionLabels.labelRes(LauncherAction.APP_DRAWER)) else null)
+            ?: data.getStringExtra(ActionPickerActivity.EXTRA_LABEL)?.ifEmpty { null }
             ?: getString(R.string.widgets_action_shortcut_label)
         val target = Intent(Intent.ACTION_VIEW, Uri.parse(InternalActionUri.build(value)))
             .setClass(this, ActionShortcutActivity::class.java)
         val sizePx = ShortcutItems.ICON_SIZE_PX
-        val bmp = IconFileStore.toBitmap(WidgetCatalog.builtInIcon(this, R.drawable.widgets_ic_action, sizePx), sizePx)
+        val bmp = IconFileStore.toBitmap(WidgetCatalog.builtInIcon(this, if (isIcon) R.drawable.widgets_ic_apps else R.drawable.widgets_ic_action, sizePx), sizePx)
         val si = ShortcutInfo.Builder(this, "action:$value")
             .setShortLabel(label)
             .setIntent(target)

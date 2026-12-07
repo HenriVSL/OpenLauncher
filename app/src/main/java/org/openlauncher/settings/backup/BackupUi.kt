@@ -46,7 +46,17 @@ class BackupUi(private val activity: AppCompatActivity) {
         uri?.let { confirmRestore(activity.getString(R.string.settings_backup_selected_file)) { activity.contentResolver.openInputStream(it)!! } }
     }
 
+    /**
+     * Called when a flow ends without restarting the launcher (cancelled, or an error dialog was
+     * dismissed). [BackupOpenActivity] finishes itself here.
+     */
+    var onFlowEnd: (() -> Unit)? = null
+
     fun destroy() = scope.cancel()
+
+    /** Restore backup from a file another app handed us (file manager VIEW, share-sheet SEND). */
+    fun restoreFromUri(uri: Uri) =
+        confirmRestore(activity.getString(R.string.settings_backup_selected_file)) { activity.contentResolver.openInputStream(uri)!! }
 
     fun exportSettings() = createSettingsDoc.launch("openlauncher-settings-${stamp()}.json")
     fun exportLayout() = createLayoutDoc.launch("openlauncher-layout-${stamp()}.json")
@@ -108,16 +118,21 @@ class BackupUi(private val activity: AppCompatActivity) {
             .setMessage(activity.getString(R.string.settings_backup_restore_confirm, label))
             .setPositiveButton(R.string.settings_backup_restore_button) { _, _ ->
                 io(R.string.settings_backup_bad_file, { manager.parseArchive(open().use { BackupArchive.read(it) }) }) { r ->
-                    manager.restore(r)
+                    val needSetup = manager.restore(r)
+                    var message = activity.getString(R.string.settings_backup_restart_message)
+                    if (needSetup > 0) {
+                        message += "\n\n" + activity.resources.getQuantityString(R.plurals.settings_backup_widgets_need_setup, needSetup, needSetup)
+                    }
                     MaterialAlertDialogBuilder(activity)
                         .setTitle(R.string.settings_backup_restored)
-                        .setMessage(R.string.settings_backup_restart_message)
+                        .setMessage(message)
                         .setCancelable(false)
                         .setPositiveButton(R.string.settings_restart) { _, _ -> restartLauncher() }
                         .show()
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> onFlowEnd?.invoke() }
+            .setOnCancelListener { onFlowEnd?.invoke() }
             .show()
     }
 
@@ -201,7 +216,9 @@ class BackupUi(private val activity: AppCompatActivity) {
 
     private fun error(res: Int) {
         if (activity.isFinishing) return
-        MaterialAlertDialogBuilder(activity).setMessage(res).setPositiveButton(android.R.string.ok, null).show()
+        MaterialAlertDialogBuilder(activity).setMessage(res).setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { onFlowEnd?.invoke() }
+            .show()
     }
 
     /** Relaunches the process so every in-memory cache and the first-run defaults rebuild. */

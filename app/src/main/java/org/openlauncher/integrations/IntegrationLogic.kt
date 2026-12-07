@@ -91,3 +91,13 @@ object CalendarSearch {
     const val WINDOW_DAYS = 14
     const val WINDOW_MS = WINDOW_DAYS * 24L * 60 * 60 * 1000
 }
+
+/** Which Sesame rows belong to an app's long-press popup. */
+object SesameRows {
+    /**
+     * A row belongs to [pkg] when its package column says so, or (no such column) when its intent
+     * targets that package. Rows with neither are not attributed to any app.
+     */
+    fun belongsTo(pkg: String, rowPackage: String?, intentPackage: String?): Boolean =
+        if (!rowPackage.isNullOrBlank()) rowPackage == pkg else intentPackage == pkg
+}

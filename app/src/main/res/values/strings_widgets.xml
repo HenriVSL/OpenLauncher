@@ -51,7 +51,24 @@
     <string name="widgets_color_title">Custom color</string>
     <string name="widgets_color_managed">Managed by launcher</string>
     <string name="widgets_color_managed_summary">The widget follows the launcher\'s colour theme</string>
-    <string name="widgets_color_overrides_soon">Colour overrides are not available yet</string>
+    <string name="widgets_color_unsupported">Custom widget colours need Android 12 or newer, where widgets can use the system\'s dynamic colours.</string>
+    <string name="widgets_color_off_summary">Off: the widget uses the system colours, or the overrides below</string>
+    <string name="widgets_color_hint">Only widgets that use dynamic (Material You) colours change.</string>
+    <string name="widgets_color_common">Common</string>
+    <string name="widgets_color_advanced">Advanced</string>
+    <string name="widgets_color_accent">Accent colour</string>
+    <string name="widgets_color_accent_summary">Generates every widget colour from one colour</string>
+    <string name="widgets_color_accent1">Primary accent</string>
+    <string name="widgets_color_accent2">Secondary accent</string>
+    <string name="widgets_color_accent3">Tertiary accent</string>
+    <string name="widgets_color_neutral1">Neutral (backgrounds)</string>
+    <string name="widgets_color_neutral2">Neutral variant (outlines, cards)</string>
+    <string name="widgets_color_system">System</string>
+    <string name="widgets_color_from_accent">From accent colour</string>
+    <string name="widgets_color_reset">Reset all overrides</string>
+
+    <!-- Widget that failed to load (AppWidgetHostView error view) -->
+    <string name="widgets_error_couldnt_add">Couldn\'t add widget</string>
 
     <!-- Shortcut-create activity (launcher actions for other launchers/apps) -->
     <string name="widgets_action_shortcut_label">Launcher action</string>

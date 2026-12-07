@@ -204,6 +204,46 @@ class SesameIntegration private constructor(context: Context) {
         return out
     }
 
+    private val appCache = HashMap<String, Pair<Long, List<Shortcut>>>()
+
+    /**
+     * Sesame shortcuts that belong to app [pkg] (the app's long-press popup). Blocking but short
+     * (one provider query, cached for [APP_CACHE_MS]); empty when the integration is off.
+     */
+    fun forPackage(pkg: String, limit: Int): List<Shortcut> {
+        if (!isEnabled || limit <= 0) return emptyList()
+        val now = android.os.SystemClock.uptimeMillis()
+        synchronized(appCache) {
+            appCache[pkg]?.takeIf { now - it.first < APP_CACHE_MS }?.let { return it.second.take(limit) }
+        }
+        val out = ArrayList<Shortcut>()
+        for (authority in authorities()) {
+            val uri = Uri.parse("content://$authority/shortcuts").buildUpon().appendQueryParameter("package", pkg).build()
+            try {
+                ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                    val title = column(c, "title", "label", "name", "display_name") ?: return@use
+                    val subtitle = column(c, "subtitle", "description", "summary")
+                    val target = column(c, "intent", "uri", "data", "action_uri") ?: return@use
+                    val pkgCol = column(c, "package", "package_name", "packageName", "app_package", "pkg")
+                    while (c.moveToNext() && out.size < MAX_PER_APP) {
+                        val t = c.getString(title)?.takeIf { it.isNotBlank() } ?: continue
+                        val intent = parseIntent(c.getString(target)) ?: continue
+                        val rowPkg = pkgCol?.let { c.getString(it) }
+                        if (!SesameRows.belongsTo(pkg, rowPkg, intent.`package` ?: intent.component?.packageName)) continue
+                        out += Shortcut(t, subtitle?.let { c.getString(it) }, intent)
+                    }
+                }
+            } catch (e: SecurityException) {
+                // provider not readable by us
+            } catch (e: RuntimeException) {
+                // unknown schema / provider error
+            }
+            if (out.size >= MAX_PER_APP) break
+        }
+        synchronized(appCache) { appCache[pkg] = now to out }
+        return out.take(limit)
+    }
+
     private fun authorities(): List<String> = try {
         @Suppress("DEPRECATION")
         ctx.packageManager.getPackageInfo(PACKAGE, PackageManager.GET_PROVIDERS).providers.orEmpty()
@@ -237,6 +277,8 @@ class SesameIntegration private constructor(context: Context) {
 
     companion object {
         const val PACKAGE = "ninja.sesame.app.edge"
+        private const val APP_CACHE_MS = 30_000L
+        private const val MAX_PER_APP = 10
 
         @Volatile private var instance: SesameIntegration? = null
         fun get(context: Context): SesameIntegration =

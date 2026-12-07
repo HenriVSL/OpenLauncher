@@ -79,6 +79,29 @@ class IntegrationSearchSource private constructor(context: Context) {
         return out.sortedByDescending { it.score }.take(limit)
     }
 
+    /**
+     * Sesame shortcuts of app [packageName] for its long-press popup, launched like search hits
+     * ([IntegrationResult.launch]). Empty unless the Sesame integration is enabled. Blocking but
+     * short (one cached provider query).
+     */
+    fun forApp(packageName: String, limit: Int): List<IntegrationResult> {
+        if (!sesame.isEnabled) return emptyList()
+        val hits = sesame.forPackage(packageName, limit)
+        if (hits.isEmpty()) return emptyList()
+        val icon = runCatching { ctx.packageManager.getApplicationIcon(SesameIntegration.PACKAGE) }.getOrNull()
+        return hits.map { s ->
+            IntegrationResult(
+                key = "sesame:${s.intent.toUri(0)}",
+                kind = IntegrationResult.Kind.SESAME,
+                title = s.title,
+                subtitle = s.subtitle,
+                icon = icon?.constantState?.newDrawable()?.mutate() ?: ContextCompat.getDrawable(ctx, R.drawable.integrations_ic_link),
+                intent = s.intent,
+                score = 0,
+            )
+        }
+    }
+
     private fun timeText(e: CalendarEvent): String {
         var flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL
         if (!e.allDay) flags = flags or DateUtils.FORMAT_SHOW_TIME

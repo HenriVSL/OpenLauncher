@@ -54,8 +54,15 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
 
     private var sheet: WidgetSheet? = null
 
+    /** Live hosted views → layout item id, so Custom color follows launcher theme changes. */
+    private val liveViews = java.util.WeakHashMap<LauncherWidgetHostView, Long>()
+    private var themeHandle: AutoCloseable? = null
+
     init {
         current = WeakReference(launcher)
+        // Managed widgets take the launcher palette; re-apply whenever the theme changes.
+        // setColorResources ignores an unchanged mapping, so this is cheap for the rest.
+        themeHandle = org.openlauncher.theme.LauncherTheme.get(launcher).observe { reapplyColors() }
         launcher.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 // Can throw (e.g. TransactionTooLarge with many widgets); widgets then just stay stale.
@@ -69,6 +76,9 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
             override fun onDestroy(owner: LifecycleOwner) {
                 sheet?.let { launcher.overlayLayer.removeView(it.root) }
                 sheet = null
+                themeHandle?.close()
+                themeHandle = null
+                liveViews.clear()
                 scope.cancel()
                 if (current?.get() === launcher) current = null
             }
@@ -119,8 +129,21 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
         (view as? LauncherWidgetHostView)?.let {
             it.cornerRadiusPx = app.prefs[Prefs.HOME_WIDGET_RADIUS] * dp
             it.paddingEnabled = WidgetExtras.paddingEnabled(item.extras)
+            WidgetColorResources.apply(launcher, it, item.extras)
+            liveViews[it] = item.id
         }
         return view
+    }
+
+    private fun reapplyColors() {
+        if (!WidgetColorResources.supported) return
+        for ((view, id) in liveViews.entries.toList()) {
+            // Views home replaced (padding/colour edits recreate them) linger until GC; skip them.
+            if (!view.isAttachedToWindow) continue
+            val item = app.layout.get(id) ?: continue
+            if (item.appWidgetId != view.appWidgetId) continue
+            WidgetColorResources.apply(launcher, view, item.extras)
+        }
     }
 
     /** Shown when the provider is gone or the id is unbound; tapping re-runs the bind/configure flow. */

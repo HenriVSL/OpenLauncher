@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ system backup (cloud and device-to-device). Everything OpenLauncher stores is user
+    customisation (layout database, settings, custom icons, usage counts), so it is all included:
+    with the app data the system also backs up our widget host, and after a restore it sends
+    APPWIDGET_HOST_RESTORED, which WidgetRestoreReceiver uses to remap the layout's widget ids.
+    Only the local "Backup" archives are left out: they are copies of the same data and would
+    count against the cloud backup quota. Caches are never backed up.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="external" path="backups" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="external" path="backups" />
+    </device-transfer>
+</data-extraction-rules>

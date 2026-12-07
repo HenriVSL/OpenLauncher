@@ -62,4 +62,12 @@ class IntegrationLogicTest {
     @Test fun windowIsFourteenDays() {
         assertEquals(14L * 86_400_000, CalendarSearch.WINDOW_MS)
     }
+
+    @Test fun sesameRowsPreferThePackageColumnOverTheIntentTarget() {
+        assertTrue(SesameRows.belongsTo("com.a", "com.a", "com.b"))
+        assertTrue(!SesameRows.belongsTo("com.a", "com.b", "com.a"))
+        assertTrue(SesameRows.belongsTo("com.a", null, "com.a"))
+        assertTrue(SesameRows.belongsTo("com.a", "", "com.a"))
+        assertTrue(!SesameRows.belongsTo("com.a", null, null))
+    }
 }

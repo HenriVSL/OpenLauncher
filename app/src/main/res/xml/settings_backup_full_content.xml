@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8–11 Auto Backup; same rules as settings_backup_rules.xml (Android 12+). -->
+<full-backup-content>
+    <exclude domain="external" path="backups" />
+</full-backup-content>

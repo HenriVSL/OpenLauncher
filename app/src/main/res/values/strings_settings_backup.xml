@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Backup files opened from file managers / the share sheet (settings/backup/BackupOpenActivity) -->
+    <string name="settings_backup_open_label">Restore OpenLauncher backup</string>
+
+    <!-- Restore backup: widgets whose ids could not be re-bound on this device -->
+    <plurals name="settings_backup_widgets_need_setup">
+        <item quantity="one">%d widget needs to be set up again: tap it on the home screen.</item>
+        <item quantity="other">%d widgets need to be set up again: tap them on the home screen.</item>
+    </plurals>
+</resources>

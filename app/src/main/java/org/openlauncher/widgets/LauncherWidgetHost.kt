@@ -12,6 +12,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.TextView
+import org.openlauncher.R
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeSurface
 
 /** The launcher's single AppWidgetHost. All widget ids are allocated under [HOST_ID]. */
 class LauncherWidgetHost(context: Context) : AppWidgetHost(context.applicationContext, HOST_ID) {
@@ -62,6 +69,26 @@ class LauncherWidgetHostView(context: Context) : AppWidgetHostView(context) {
         } else {
             val p = (8 * density).toInt()
             super.setPadding(p, p, p, p)
+        }
+    }
+
+    /**
+     * Shown when the widget's RemoteViews can't be inflated. The platform's default is dark-grey
+     * text on translucent grey, unreadable on dark wallpapers; this uses the Home surface colours.
+     */
+    override fun getErrorView(): View {
+        val c = LauncherTheme.get(context).colors(ThemeSurface.HOME)
+        val p = (8 * density).toInt()
+        return TextView(context).apply {
+            setText(R.string.widgets_error_couldnt_add)
+            gravity = Gravity.CENTER
+            setTextColor(c.text)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(p, p, p, p)
+            background = GradientDrawable().apply {
+                cornerRadius = cornerRadiusPx
+                setColor(c.container)
+            }
         }
     }
 
