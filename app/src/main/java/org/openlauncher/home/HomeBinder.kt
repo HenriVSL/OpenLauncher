@@ -143,7 +143,9 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
                     addView(hosted, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     onDown = { ev ->
                         home.touchedSomething = true
-                        home.touchedWidget = true
+                        // Only widgets that scroll (lists, stacks) keep vertical drags; on a clock
+                        // or weather widget, swipe up/down still run the home gestures.
+                        home.touchedWidget = scrollsVertically(this, ev.x, ev.y)
                         itemHandler.onItemTouchDown(tag as LayoutItem, this, ev)
                     }
                 }
@@ -156,6 +158,20 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
         v.isLongClickable = true
         v.setOnLongClickListener { itemHandler.onItemLongClick(it.tag as LayoutItem, it, surface); true }
         return v
+    }
+
+    /** Whether (x, y) in [v]'s coordinates lands on something that scrolls vertically. */
+    private fun scrollsVertically(v: View, x: Float, y: Float): Boolean {
+        if (v is android.widget.AdapterView<*> || v.canScrollVertically(1) || v.canScrollVertically(-1)) return true
+        if (v !is ViewGroup) return false
+        for (i in v.childCount - 1 downTo 0) {
+            val c = v.getChildAt(i)
+            if (c.visibility != View.VISIBLE) continue
+            val cx = x + v.scrollX - c.left
+            val cy = y + v.scrollY - c.top
+            if (cx >= 0 && cy >= 0 && cx < c.width && cy < c.height && scrollsVertically(c, cx, cy)) return true
+        }
+        return false
     }
 
     @SuppressLint("ClickableViewAccessibility")

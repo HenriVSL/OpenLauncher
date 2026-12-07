@@ -325,6 +325,7 @@ class HomeView(context: Context) : ViewGroup(context) {
     var touchedItem: LayoutItem? = null
     /** True when the touch started on a widget or the search bar (not empty space). */
     var touchedSomething = false
+    /** True when the touch started on a widget part that scrolls vertically: it keeps vertical drags. */
     var touchedWidget = false
     /** Set when a long-press on an item fired; suppresses gestures until the next DOWN. */
     var suppressGestures = false
