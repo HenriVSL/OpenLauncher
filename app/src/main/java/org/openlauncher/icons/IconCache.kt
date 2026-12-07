@@ -8,6 +8,7 @@ import android.content.pm.LauncherApps
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -90,6 +91,17 @@ class IconCache(context: Context, private val apps: AppRepository) {
         val ref = overrides.icon(key)
         if (ref != null) resolveRef(ref)?.let { return it }
         return wrap(appBitmap(key))
+    }
+
+    /**
+     * The app's own unthemed launcher icon as the system hands it out (an [AdaptiveIconDrawable]
+     * for adaptive apps), not cached. For callers that need the layers, e.g. drag animations.
+     */
+    fun rawIcon(key: AppKey, density: Int = densityDpi): Drawable? {
+        val user = apps.userFor(key.userSerial) ?: return null
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(key.component)
+        val lai = runCatching { launcherApps.resolveActivity(intent, user) }.getOrNull() ?: return null
+        return runCatching { lai.getIcon(density) }.getOrNull()
     }
 
     /** Label for an app honouring the drawer Edit dialog override ("" = hidden). */
@@ -195,11 +207,7 @@ class IconCache(context: Context, private val apps: AppRepository) {
         val cacheKey = "a:${key.flatten()}"
         cache.get(cacheKey)?.let { return it }
         val user = apps.userFor(key.userSerial)
-        val lai = user?.let {
-            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(key.component)
-            runCatching { launcherApps.resolveActivity(intent, it) }.getOrNull()
-        }
-        val raw = lai?.let { runCatching { it.getIcon(densityDpi) }.getOrNull() }
+        val raw = rawIcon(key)
         val p = currentPack(s)
         val packIcon = p?.iconFor(key.component.packageName, key.component.className, densityDpi)
         var bmp = when {

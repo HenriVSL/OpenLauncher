@@ -36,8 +36,8 @@ class ScreenScope(val ctx: Context, val host: SettingsHost) {
 
     fun dpSlider(pref: IntPref, title: Int, max: Int, min: Int = 0) = slider(pref, title, min, max, 1, " dp")
 
-    fun <E : Enum<E>> choice(pref: EnumPref<E>, title: Int, entries: Int, only: List<E>? = null) =
-        add(ChoiceRow(pref, title, entries, only))
+    fun <E : Enum<E>> choice(pref: EnumPref<E>, title: Int, entries: Int, only: List<E>? = null, more: List<E> = emptyList(), moreLabel: Int = 0) =
+        add(ChoiceRow(pref, title, entries, only, more, moreLabel))
 
     fun grid(rowsPref: IntPref, colsPref: IntPref, title: Int, rowRange: IntRange, colRange: IntRange, allowAuto: Boolean = false) =
         add(GridRow(rowsPref, colsPref, title, rowRange, colRange, allowAuto))

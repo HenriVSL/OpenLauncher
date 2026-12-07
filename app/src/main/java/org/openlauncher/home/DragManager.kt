@@ -55,6 +55,7 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
     private var payload: DragPayload? = null
     private var source = Surface.DESKTOP
     private var dragView: ImageView? = null
+    private var wiggle: DragWiggle? = null
     private var originalView: View? = null
     /** Root-relative top-left of the dragged view when the drag started (cancel flies back here). */
     private var originX = 0f
@@ -179,6 +180,7 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         }
         launcher.overlayLayer.addView(iv, FrameLayout.LayoutParams(w, h))
         dragView = iv
+        wiggle = DragWiggle.start(launcher, p, view, iv, iconSized)
 
         if (p is DragPayload.Existing && (src == Surface.DESKTOP || src == Surface.DOCK)) {
             originalView = view
@@ -520,6 +522,8 @@ class DragManager(private val launcher: Launcher, private val ctrl: HomeControll
         previewOn = null
         val dv = dragView
         dragView = null
+        wiggle?.stop()
+        wiggle = null
         dropBar?.let { bar ->
             if (animate) bar.animate().alpha(0f).setDuration(150).withEndAction { launcher.overlayLayer.removeView(bar) }.start()
             else launcher.overlayLayer.removeView(bar)

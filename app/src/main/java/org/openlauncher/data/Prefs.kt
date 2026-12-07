@@ -57,7 +57,8 @@ enum class WebSuggestions { NONE, DUCKDUCKGO, GOOGLE }
 enum class FolderMode { WINDOW, IMMERSIVE }
 enum class ScrollDirection { HORIZONTAL, VERTICAL }
 enum class FolderIconLayout { GRID, RADIAL, FAN, LINE, STACK }
-enum class IconShape { ROUND, ROUNDED_SQUARE, SQUIRCLE, FLOWER, CUSTOM, PLATFORM, ADAPTIVE }
+/** Persisted by name; append new shapes at the end (settings_icon_shape_entries follows this order). */
+enum class IconShape { ROUND, ROUNDED_SQUARE, SQUIRCLE, FLOWER, CUSTOM, PLATFORM, ADAPTIVE, TEARDROP, HEXAGON, PEBBLE, CYLINDER, SQUARE }
 enum class AppAnimation { SYSTEM, ADAPTIVE_ICON, CIRCLE, REVEAL, SLIDE_UP, ZOOM, BLINK, SLIDE_LEFT }
 enum class TriState { AUTO, ON, OFF }
 enum class PaletteSource { SYSTEM, WALLPAPER, CUSTOM }

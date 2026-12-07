@@ -38,6 +38,7 @@ class IconPreviewRow(
     private val pickApps: ((List<AppInfo>) -> List<AppInfo>)? = null,
 ) : Row() {
     private val icons = ArrayList<IconView>()
+    private val shown = ArrayList<AppInfo>()
     private var live: Int? = null
 
     override fun create(): View {
@@ -61,6 +62,7 @@ class IconPreviewRow(
                 bind(ctx.app.icons.get(a.key).copy(), a.label)
             }
             icons += v
+            shown += a
             row.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
         if (apps.isEmpty()) row.addView(TextView(ctx).apply { setText(R.string.settings_preview_empty) })
@@ -80,6 +82,8 @@ class IconPreviewRow(
 
     override fun onBind() {
         live = null
+        // Icon style settings (shape, corner radius, pack...) re-render the cached bitmaps.
+        icons.forEachIndexed { i, v -> v.bind(ctx.app.icons.get(shown[i].key).copy(), shown[i].label) }
         val raw = ctx.app.prefs[sizePref]
         apply(if (raw < 0 && matchPref != null) ctx.app.prefs[matchPref] else raw)
     }
@@ -92,9 +96,12 @@ class IconPreviewRow(
     companion object {
         /** One adaptive and one legacy icon when available, for the icon-style preview. */
         fun adaptiveAndLegacy(ctxApps: List<AppInfo>, isAdaptive: (AppInfo) -> Boolean): List<AppInfo> {
-            val sample = ctxApps.take(80)
-            val a = sample.firstOrNull(isAdaptive)
-            val l = sample.firstOrNull { !isAdaptive(it) }
+            var a: AppInfo? = null
+            var l: AppInfo? = null
+            for (app in ctxApps.take(80)) {
+                if (isAdaptive(app)) { if (a == null) a = app } else if (l == null) l = app
+                if (a != null && l != null) break
+            }
             return listOfNotNull(a, l).ifEmpty { ctxApps.take(2) }
         }
     }
@@ -102,7 +109,8 @@ class IconPreviewRow(
 
 fun iconStylePreview(ctx: android.content.Context, sizePref: IntPref, labelsPref: BoolPref) =
     IconPreviewRow(sizePref, labelsPref, count = 2, pickApps = { apps ->
-        IconPreviewRow.adaptiveAndLegacy(apps) { ctx.app.icons.get(it.key) is AdaptiveIconDrawable }
+        // The raw system icon: IconCache.get() returns an already-shaped bitmap.
+        IconPreviewRow.adaptiveAndLegacy(apps) { ctx.app.icons.rawIcon(it.key) is AdaptiveIconDrawable }
     })
 
 /** A card painted with a Style surface's colours and transparency. */

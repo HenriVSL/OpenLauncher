@@ -54,7 +54,7 @@ data class FolderIconStyle(
 ) {
     /** Background with square-ish corners, where preview icons may spread further out. */
     val isSquare: Boolean get() = when (shape) {
-        IconShape.ROUNDED_SQUARE, IconShape.SQUIRCLE -> true
+        IconShape.ROUNDED_SQUARE, IconShape.SQUIRCLE, IconShape.SQUARE, IconShape.PEBBLE -> true
         IconShape.CUSTOM -> customRadiusPct < 60
         else -> false
     }

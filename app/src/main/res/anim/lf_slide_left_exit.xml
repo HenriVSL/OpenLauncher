@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App animation "Slide left": the home screen moves out to the left as the app comes in. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/decelerate_cubic"
+    android:duration="320">
+    <translate android:fromXDelta="0" android:toXDelta="-30%p" />
+</set>
