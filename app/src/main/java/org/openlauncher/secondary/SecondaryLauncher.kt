@@ -40,6 +40,7 @@ import org.openlauncher.drawer.AppMatcher
 import org.openlauncher.model.AppInfo
 import org.openlauncher.notifications.BadgeBinder
 import org.openlauncher.ui.IconView
+import org.openlauncher.util.AppActions
 import java.text.Collator
 
 /**
@@ -160,7 +161,7 @@ class SecondaryLauncher : AppCompatActivity() {
     /** Starts the app on this activity's display (LauncherApps would otherwise pick the default one). */
     private fun launch(info: AppInfo, source: View) {
         val la = getSystemService(LauncherApps::class.java)
-        val opts = ActivityOptions.makeScaleUpAnimation(source, 0, 0, source.width, source.height)
+        val opts = AppActions.launchOptions(this, source) ?: ActivityOptions.makeBasic()
         display?.let { opts.setLaunchDisplayId(it.displayId) }
         try {
             la.startMainActivity(info.key.component, info.user, null, opts.toBundle())

@@ -193,6 +193,7 @@
     <string name="settings_icon_theme_none">No icon packs installed.</string>
     <string name="settings_icon_shape">Icon shape</string>
     <string name="settings_icon_corner_radius">Corner radius</string>
+    <string name="settings_more_shapes">More shapes</string>
     <string name="settings_reshape_legacy">Reshape legacy icons</string>
     <string name="settings_reshape_legacy_summary">Wrap non-adaptive icons in the chosen shape</string>
     <string name="settings_adaptive_anim">Adaptive icon animations</string>
@@ -410,6 +411,11 @@
         <item>Custom</item>
         <item>Platform</item>
         <item>Adaptive</item>
+        <item>Teardrop</item>
+        <item>Hexagon</item>
+        <item>Pebble</item>
+        <item>Cylinder</item>
+        <item>Square</item>
     </string-array>
     <string-array name="settings_app_animation_entries">
         <item>System</item>

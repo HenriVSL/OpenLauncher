@@ -18,6 +18,7 @@ import org.openlauncher.data.IconShape
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.data.set
+import org.openlauncher.icons.IconsExtraPrefs
 import org.openlauncher.notifications.NotificationAccess
 import org.openlauncher.notifications.TestNotification
 import org.openlauncher.settings.HideAppsFragment
@@ -201,6 +202,7 @@ object SettingsTabScreens {
         choice(
             Prefs.FOLDER_ICON_SHAPE, R.string.settings_background_shape, R.array.settings_icon_shape_entries,
             only = listOf(IconShape.ADAPTIVE, IconShape.ROUND, IconShape.ROUNDED_SQUARE, IconShape.SQUIRCLE, IconShape.FLOWER, IconShape.PLATFORM),
+            more = MORE_SHAPES, moreLabel = R.string.settings_more_shapes,
         )
         switch(Prefs.FOLDER_CLIP, R.string.settings_folder_clip)
         switch(Prefs.FOLDER_OUTLINE, R.string.settings_folder_outline)
@@ -269,8 +271,10 @@ object SettingsTabScreens {
         choice(
             Prefs.ICON_SHAPE, R.string.settings_icon_shape, R.array.settings_icon_shape_entries,
             only = listOf(IconShape.ROUND, IconShape.ROUNDED_SQUARE, IconShape.SQUIRCLE, IconShape.FLOWER, IconShape.CUSTOM),
+            more = MORE_SHAPES, moreLabel = R.string.settings_more_shapes,
         )
-        percent(SettingsExtraPrefs.STYLE_ICON_CORNER_RADIUS, R.string.settings_icon_corner_radius, 0, 50, 1)
+        // Percent of half the icon side: 0 = square, 100 = circle (what IconCache and folders read).
+        percent(IconsExtraPrefs.CUSTOM_RADIUS, R.string.settings_icon_corner_radius, 0, 100, 1)
             .visibleWhen { prefs[Prefs.ICON_SHAPE] == IconShape.CUSTOM }
         switch(Prefs.ICON_RESHAPE_LEGACY, R.string.settings_reshape_legacy, R.string.settings_reshape_legacy_summary)
         switch(Prefs.ICON_ADAPTIVE_ANIM, R.string.settings_adaptive_anim, R.string.settings_adaptive_anim_summary)
@@ -293,6 +297,9 @@ object SettingsTabScreens {
         switch(Prefs.LF_TRANSPARENT_NAV, R.string.settings_transparent_nav)
         choice(Prefs.LF_DARK_ICONS, R.string.settings_dark_icons, R.array.settings_tristate_entries)
     }
+
+    /** Icon shapes offered under "More shapes" (Look & feel and folder background). */
+    private val MORE_SHAPES = listOf(IconShape.TEARDROP, IconShape.HEXAGON, IconShape.PEBBLE, IconShape.CYLINDER, IconShape.SQUARE)
 
     private val ICON_PACK_ACTIONS = listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.gau.go.launcherex.theme")
 

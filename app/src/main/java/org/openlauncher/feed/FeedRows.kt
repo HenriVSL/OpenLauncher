@@ -68,7 +68,7 @@ object FeedRows {
     }
 
     fun launch(context: Context, s: FeedShortcut, source: View?): Boolean = try {
-        context.getSystemService(LauncherApps::class.java).startShortcut(s.info, source?.let { AppActions.boundsOf(it) }, null)
+        context.getSystemService(LauncherApps::class.java).startShortcut(s.info, source?.let { AppActions.boundsOf(it) }, AppActions.launchOptions(context, source)?.toBundle())
         context.app.usage.recordLaunch(s.usageKey)
         true
     } catch (e: Exception) {

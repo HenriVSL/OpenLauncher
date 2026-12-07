@@ -33,9 +33,6 @@ object SettingsExtraPrefs {
     val STYLE_SCHEDULE_DARK_START = IntPref("style_schedule_dark_start", 19 * 60)
     val STYLE_SCHEDULE_DARK_END = IntPref("style_schedule_dark_end", 7 * 60)
 
-    /** Icon shape Custom: corner radius as % of icon size (0 = square, 50 = circle). */
-    val STYLE_ICON_CORNER_RADIUS = IntPref("style_icon_corner_radius", 25)
-
     // ---- Search bars (Desktop bar uses Prefs.SEARCHBAR_RADIUS / SEARCHBAR_RIGHT_ICON) ----
     val SEARCHBAR_DRAWER_RADIUS = IntPref("settings_searchbar_drawer_radius_dp", 22)
     val SEARCHBAR_FEED_RADIUS = IntPref("settings_searchbar_feed_radius_dp", 22)

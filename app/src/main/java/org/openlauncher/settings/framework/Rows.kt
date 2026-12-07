@@ -287,6 +287,9 @@ class ChoiceRow<E : Enum<E>>(
     title: Int,
     private val entries: Int,
     private val only: List<E>? = null,
+    /** Extra options behind a trailing "[moreLabel]" item that opens a second list. */
+    private val more: List<E> = emptyList(),
+    private val moreLabel: Int = 0,
 ) : TextRow(title) {
     @Suppress("UNCHECKED_CAST")
     private val all: Array<E> get() = pref.default.declaringJavaClass.enumConstants as Array<E>
@@ -301,11 +304,25 @@ class ChoiceRow<E : Enum<E>>(
 
     override fun onClick() {
         val opts = options
-        val checked = opts.indexOf(prefs[pref])
+        val current = prefs[pref]
+        val hasMore = more.isNotEmpty() && moreLabel != 0
+        val labels = opts.map { labelOf(it) } + if (hasMore) listOf(ctx.getString(moreLabel)) else emptyList()
+        val checked = opts.indexOf(current).takeIf { it >= 0 } ?: if (hasMore && current in more) opts.size else -1
         MaterialAlertDialogBuilder(ctx)
             .setTitle(title)
-            .setSingleChoiceItems(opts.map { labelOf(it) }.toTypedArray(), checked) { d, which ->
-                prefs.set(pref, opts[which])
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
+                d.dismiss()
+                if (which < opts.size) prefs.set(pref, opts[which]) else pickMore()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pickMore() {
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(moreLabel)
+            .setSingleChoiceItems(more.map { labelOf(it) }.toTypedArray(), more.indexOf(prefs[pref])) { d, which ->
+                prefs.set(pref, more[which])
                 d.dismiss()
             }
             .setNegativeButton(android.R.string.cancel, null)
