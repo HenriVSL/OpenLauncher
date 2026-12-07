@@ -154,7 +154,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     private fun buildView(themed: android.content.Context, c: Config) {
         val keepProgress = _progress.value
         removeView()
-        val v = FeedView(themed, launcher, c.colors, c.searchBar, c.spacingDp, viewListener)
+        val v = FeedView(themed, launcher, c.colors, c.searchBar, c.spacingDp, c.radiusDp, ViewListener())
         container.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // A rebuilt page missed the window's last inset dispatch.
         ViewCompat.requestApplyInsets(v)
@@ -183,7 +183,8 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
 
     // ---- Widgets ----
 
-    private val viewListener = object : FeedView.Listener {
+    // A class, not a property: buildView runs from init {}, before later properties are set.
+    private inner class ViewListener : FeedView.Listener {
         override fun onAddWidget() = showAddWidget()
         override fun onWidgetLongPress(itemId: Long, anchor: View) {
             val item = app.layout.get(itemId) ?: return

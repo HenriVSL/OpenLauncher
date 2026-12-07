@@ -24,7 +24,13 @@ import kotlin.math.hypot
  *  - resize mode ([resizing]): a frame with a bottom handle; dragging the handle changes the height.
  */
 @SuppressLint("ViewConstructor")
-class FeedWidgetFrame(context: Context, val itemId: Long, private val callbacks: Callbacks, private val accent: Int) : FrameLayout(context) {
+class FeedWidgetFrame(
+    context: Context,
+    val itemId: Long,
+    private val callbacks: Callbacks,
+    private val accent: Int,
+    radiusDp: Int,
+) : FrameLayout(context) {
 
     interface Callbacks {
         fun onLongPress(frame: FeedWidgetFrame)
@@ -47,6 +53,7 @@ class FeedWidgetFrame(context: Context, val itemId: Long, private val callbacks:
         }
 
     private val dp = resources.displayMetrics.density
+    private val radiusPx = radiusDp * dp
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downRawX = 0f
     private var downRawY = 0f
@@ -77,6 +84,14 @@ class FeedWidgetFrame(context: Context, val itemId: Long, private val callbacks:
 
     init {
         setWillNotDraw(false)
+        // Clip here: Android 12+ AppWidgetHostView resets its own outline for many widgets.
+        val r = radiusPx
+        if (r > 0f) {
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setRoundRect(0, 0, view.width, view.height, r)
+            }
+            clipToOutline = true
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -161,7 +176,7 @@ class FeedWidgetFrame(context: Context, val itemId: Long, private val callbacks:
         if (!resizing) return
         val inset = framePaint.strokeWidth / 2
         rect.set(inset, inset, width - inset, height - inset)
-        canvas.drawRoundRect(rect, 12 * dp, 12 * dp, framePaint)
+        canvas.drawRoundRect(rect, radiusPx, radiusPx, framePaint)
         // A pill handle centred on the bottom edge, inside the frame so nothing clips it.
         val w = 48 * dp
         val h = 6 * dp

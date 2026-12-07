@@ -43,6 +43,8 @@ class FeedView(
     val colors: FeedColors,
     showSearchBar: Boolean,
     private val spacingDp: Int,
+    /** Home screen → Widget corner radius. */
+    private val radiusDp: Int,
     private val listener: Listener,
 ) : FrameLayout(context) {
 
@@ -83,7 +85,7 @@ class FeedView(
         }
 
         widgetsBox.orientation = LinearLayout.VERTICAL
-        // Dragged widgets are drawn above their neighbours.
+        // A dragged widget may move past the column's ends while reordering.
         widgetsBox.clipChildren = false
         content.addView(widgetsBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
@@ -204,7 +206,7 @@ class FeedView(
     }
 
     private fun newFrame(item: LayoutItem, key: Any): FeedWidgetFrame {
-        val frame = FeedWidgetFrame(context, item.id, frameCallbacks, colors.accent)
+        val frame = FeedWidgetFrame(context, item.id, frameCallbacks, colors.accent, radiusDp)
         frame.viewKey = key
         val v = launcher.widgets.createWidgetView(item)
         frame.addView(v, LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -331,6 +333,12 @@ class FeedView(
         val r = Reorder(frame, order, from, order.map { it.top }, order.map { it.height }, rawY, scroll.scrollY)
         reorder = r
         frame.animate().cancel()
+        // Lift it above its neighbours without a shadow: the frame has no background, so the
+        // shadow would be a box around the widget's transparent padding.
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            frame.outlineAmbientShadowColor = 0
+            frame.outlineSpotShadowColor = 0
+        }
         frame.translationZ = 8 * dp
         frame.animate().scaleX(1.03f).scaleY(1.03f).alpha(0.9f).setDuration(120).start()
         postOnAnimation(autoScroll)
