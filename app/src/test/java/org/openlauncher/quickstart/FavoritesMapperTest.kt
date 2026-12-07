@@ -156,7 +156,8 @@ class FavoritesMapperTest {
     @Test fun dockOverflowMovesToDesktop() {
         // Nova-style dock: page in "screen", position in cellX, 7 icons onto a 5-slot dock.
         val pkgs = listOf("com.android.chrome", "com.google.android.dialer", "com.google.android.apps.maps", "com.android.camera", "com.google.android.gm")
-        val rows = (0 until 7).map { i -> app(i.toLong() + 1, "${pkgs[i % 5]}/.X", HOTSEAT, screen = 0, x = i) }
+        // Exact activities: the same app twice is kept (only fallbacks that repeat an app are dropped).
+        val rows = (0 until 7).map { i -> app(i.toLong() + 1, installed.main.getValue(pkgs[i % 5]), HOTSEAT, screen = 0, x = i) }
         val r = map(rows)
         assertEquals(5, r.stats.dockItems)
         assertEquals(2, r.stats.dockOverflow)
@@ -215,5 +216,25 @@ class FavoritesMapperTest {
         // Wider than this device in one direction only: offered, but never with fewer rows.
         val wide = ImportPlan(listOf(BackupItem(1, ItemType.APP, Container.DESKTOP, cellX = 6, cellY = 1, component = "a/.A", userSerial = 0)), 0)
         assertEquals(GridSize(7, 6), PlanRescaler.rescale(wide, target).second.sourceGrid)
+    }
+
+    @Test fun fallbackThatDuplicatesAnotherAppIsDropped() {
+        // Real Nova 9 layout: "Nova Agents" and "Nova Settings" name activities that are no launcher
+        // entry outside Nova; both resolve to Chrome's main activity in this fake (same package).
+        val rows = listOf(
+            app(1, "com.android.chrome/.ai.AgentLauncher", DESKTOP, x = 0),
+            app(2, "com.android.chrome/.preferences.SettingsActivity", DESKTOP, x = 4),
+            app(3, "com.android.camera/.Camera", DESKTOP, x = 1, y = 5),
+        )
+        val r = map(rows)
+        assertEquals(2, r.stats.apps)
+        assertEquals(1, r.stats.notInstalled)
+        assertEquals(1, r.plan.items.count { it.component == "com.android.chrome/com.google.android.apps.chrome.Main" })
+
+        // An exact match wins over a fallback to the same activity, wherever it sits.
+        val withExact = rows + app(4, "com.android.chrome/com.google.android.apps.chrome.Main", HOTSEAT, x = 0)
+        val r2 = map(withExact)
+        assertEquals(1, r2.plan.items.count { it.component == "com.android.chrome/com.google.android.apps.chrome.Main" })
+        assertEquals(Container.DOCK, r2.plan.items.single { it.component == "com.android.chrome/com.google.android.apps.chrome.Main" }.container)
     }
 }

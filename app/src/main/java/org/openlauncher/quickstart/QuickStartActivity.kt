@@ -109,6 +109,7 @@ class QuickStartActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        QuickStart.returnToTaskAfterRole = -1
         // Default-home and notification-access screens return here; show their new state.
         if (importState != ImportState.Loading) render()
     }
@@ -230,8 +231,17 @@ class QuickStartActivity : AppCompatActivity() {
             status(getString(R.string.quickstart_default_done))
         } else {
             body(getString(R.string.quickstart_default_body))
-            content.addView(filledButton(R.string.quickstart_set_default) { HomeReset.requestDefault(this) }, buttonParams())
+            content.addView(filledButton(R.string.quickstart_set_default) { requestDefaultHome() }, buttonParams())
         }
+    }
+
+    /**
+     * Granting the HOME role makes the role dialog start the new home activity (seen on a Ulefone
+     * Android 16 build), which buries this wizard. Launcher.onResume brings this task back.
+     */
+    private fun requestDefaultHome() {
+        QuickStart.returnToTaskAfterRole = taskId
+        HomeReset.requestDefault(this)
     }
 
     private fun layoutStep() {
@@ -458,8 +468,9 @@ class QuickStartActivity : AppCompatActivity() {
         }
     }
 
+    /** OpenLauncher's own access page where the system has one, so the user needn't find us in a list. */
     private fun openListenerSettings() {
-        runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        org.openlauncher.notifications.NotificationAccess.openSettings(this)
     }
 
     private fun iconPack() {
@@ -490,7 +501,7 @@ class QuickStartActivity : AppCompatActivity() {
         body(getString(R.string.quickstart_done_body))
         if (!HomeReset.isDefault(this)) {
             note(getString(R.string.quickstart_done_not_default))
-            content.addView(textButton(R.string.quickstart_set_default) { HomeReset.requestDefault(this) }, buttonParams())
+            content.addView(textButton(R.string.quickstart_set_default) { requestDefaultHome() }, buttonParams())
         }
     }
 

@@ -120,6 +120,11 @@ class Launcher : AppCompatActivity() {
         org.openlauncher.quickstart.QuickStart.onLauncherCreate(this, savedInstanceState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        org.openlauncher.quickstart.QuickStart.onLauncherResume(this)
+    }
+
     /** Look & feel → Allow home screen rotation. */
     private fun applyOrientation() {
         val want = if (app.prefs[Prefs.LF_ALLOW_ROTATION]) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_NOSENSOR

@@ -62,6 +62,8 @@ object BackupSniffer {
         return if (c in 1..20 && r in 1..20) GridSize(c, r) else null
     }
 
+    private val NOVA_GRID = Regex("""<string\s+name="desktop_grid">\s*(\d+)\s*x\s*(\d+)""", RegexOption.IGNORE_CASE)
+
     private val PREF_INT = Regex("""<(?:int|string|long)\s+name="([^"]+)"\s+value="(\d+)"\s*/?>|<string\s+name="([^"]+)">(\d+)</string>""")
 
     /**
@@ -70,6 +72,12 @@ object BackupSniffer {
      * unrecognised file yields null and the grid is inferred from item positions instead.
      */
     fun gridFromPrefsXml(xml: String): GridSize? {
+        // Nova 8+ keeps one string, rows × columns: <string name="desktop_grid">6x5 subgrid</string>.
+        NOVA_GRID.find(xml)?.let { m ->
+            val rows = m.groupValues[1].toInt()
+            val cols = m.groupValues[2].toInt()
+            if (rows in 2..20 && cols in 2..20) return GridSize(cols, rows)
+        }
         var cols: Int? = null
         var rows: Int? = null
         for (m in PREF_INT.findAll(xml)) {

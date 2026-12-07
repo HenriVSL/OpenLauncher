@@ -29,6 +29,25 @@ object QuickStart {
         }
     }
 
+    /** Task of the wizard while its default-home dialog is up, else -1. Set and cleared by the wizard. */
+    @Volatile var returnToTaskAfterRole = -1
+
+    /**
+     * Launcher hook (Launcher.onResume). If the launcher came up while the wizard's role dialog
+     * was open, the system jumped home after the user picked us: put the wizard back in front.
+     */
+    fun onLauncherResume(activity: Activity) {
+        val task = returnToTaskAfterRole
+        if (task == -1) return
+        returnToTaskAfterRole = -1
+        val am = activity.getSystemService(android.app.ActivityManager::class.java) ?: return
+        runCatching { am.appTasks.firstOrNull { it.taskInfo?.id() == task }?.moveToFront() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun android.app.ActivityManager.RecentTaskInfo.id(): Int =
+        if (android.os.Build.VERSION.SDK_INT >= 29) taskId else persistentId
+
     /** Opens the wizard (Settings → Backup & restore → Quick start, or first run). */
     fun start(context: Context, firstRun: Boolean = false) {
         val i = Intent(context, QuickStartActivity::class.java).putExtra(QuickStartActivity.EXTRA_FIRST_RUN, firstRun)

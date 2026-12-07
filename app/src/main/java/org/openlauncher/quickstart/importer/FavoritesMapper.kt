@@ -117,6 +117,12 @@ object FavoritesMapper {
 
     private class Mapped(val row: FavoriteRow, val item: BackupItem)
 
+    /** The row named a specific activity, but it resolved to another one of that package. */
+    private fun isFallback(m: Mapped): Boolean {
+        val wanted = IntentUri.parse(m.row.intent)?.component ?: return false
+        return wanted != m.item.component
+    }
+
     fun map(
         rows: List<FavoriteRow>,
         source: SourceInfo,
@@ -172,6 +178,16 @@ object FavoritesMapper {
                 else -> { other++; null }
             }
             if (item != null) kept[row.id] = Mapped(row, item)
+        }
+
+        // 1b. An activity that is not a launcher entry here (Nova's own "Nova Settings" and "Nova
+        // Agents" icons only exist inside Nova) falls back to the package's launcher activity. Two
+        // such rows would become identical icons, so a fallback that repeats an app already kept
+        // is dropped as not installed.
+        val seenApps = kept.values.filter { it.item.type == ItemType.APP && !isFallback(it) }
+            .map { it.item.component to it.item.userSerial }.toMutableSet()
+        kept.values.filter { it.item.type == ItemType.APP && isFallback(it) }.forEach { m ->
+            if (!seenApps.add(m.item.component to m.item.userSerial)) { kept.remove(m.row.id); notInstalled++ }
         }
 
         // 2. Parents: top level, or inside a kept folder that itself is top level.

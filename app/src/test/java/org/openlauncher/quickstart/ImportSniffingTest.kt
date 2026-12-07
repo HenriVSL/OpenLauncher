@@ -81,4 +81,18 @@ class ImportSniffingTest {
         assertEquals(GridSize(6, 7), BackupSniffer.gridFromPrefsXml(xml))
         assertNull(BackupSniffer.gridFromPrefsXml("<map><boolean name=\"x\" value=\"true\"/></map>"))
     }
+
+    @Test fun readsNovaGridString() {
+        // Real Nova 9.0.5 backup: rows × columns, with a subgrid suffix.
+        val xml = """
+            <map>
+                <int name="dock_grid_cols" value="5" />
+                <string name="desktop_grid">6x5 subgrid</string>
+                <string name="drawer_grid">6x5</string>
+                <string name="drawer_grid_land">5x6</string>
+            </map>
+        """.trimIndent()
+        assertEquals(GridSize(5, 6), BackupSniffer.gridFromPrefsXml(xml))
+        assertEquals(GridSize(4, 7), BackupSniffer.gridFromPrefsXml("<map><string name=\"desktop_grid\">7x4</string></map>"))
+    }
 }

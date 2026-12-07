@@ -125,10 +125,19 @@ class LauncherBackupReader(private val ctx: Context) {
             if ("favorites" !in tables) return ParsedSource.Failure(R.string.quickstart_import_no_layout)
             val ranks = if ("workspacescreens" in tables) readScreenRanks(db) else null
             val rows = ArrayList<FavoriteRow>()
+            var metaGrid: GridSize? = null
             db.rawQuery("SELECT * FROM favorites", null).use { c ->
                 val col = Columns(c)
                 while (c.moveToNext() && rows.size < MAX_ROWS) {
                     val type = col.int("itemType") ?: continue
+                    // Nova 9 stores a metadata row (_id -1, itemType -1) whose spans are the desktop
+                    // grid. It is not an item: don't count it as skipped.
+                    if (type < 0 || (col.long("_id") ?: 0) < 0) {
+                        val cols = col.int("spanX")
+                        val rowCount = col.int("spanY")
+                        if (cols != null && rowCount != null && cols in 2..20 && rowCount in 2..20) metaGrid = GridSize(cols, rowCount)
+                        continue
+                    }
                     rows += FavoriteRow(
                         id = col.long("_id") ?: continue,
                         itemType = type,
@@ -147,7 +156,7 @@ class LauncherBackupReader(private val ctx: Context) {
                 }
             }
             if (rows.isEmpty()) return ParsedSource.Failure(R.string.quickstart_import_empty)
-            return ParsedSource.Favorites(kind, rows, SourceInfo(grid, ranks))
+            return ParsedSource.Favorites(kind, rows, SourceInfo(grid ?: metaGrid, ranks))
         }
     }
 
