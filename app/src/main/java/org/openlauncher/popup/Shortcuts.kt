@@ -54,11 +54,4 @@ object Shortcuts {
 
     fun widgetsFor(context: Context, packageName: String, user: UserHandle): List<AppWidgetProviderInfo> =
         runCatching { AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(packageName, user) }.getOrNull().orEmpty()
-
-    /**
-     * Grid span of a widget from its minimum size in dp, using the platform's historical cell rule
-     * (n cells = 70n − 30 dp). [targetCells] from API 31 providers wins when set.
-     */
-    fun spanFor(minDp: Int, targetCells: Int = 0): Int =
-        if (targetCells > 0) targetCells else maxOf(1, (minDp + 30 + 69) / 70)
 }

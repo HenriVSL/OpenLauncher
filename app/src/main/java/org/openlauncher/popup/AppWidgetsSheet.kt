@@ -2,7 +2,6 @@ package org.openlauncher.popup
 
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetProviderInfo
-import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -117,12 +116,9 @@ class AppWidgetsSheet(
         return row
     }
 
-    private fun spans(info: AppWidgetProviderInfo): Pair<Int, Int> {
-        val d = resources.displayMetrics.density
-        val tx = if (Build.VERSION.SDK_INT >= 31) info.targetCellWidth else 0
-        val ty = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
-        return Shortcuts.spanFor((info.minWidth / d).toInt(), tx) to Shortcuts.spanFor((info.minHeight / d).toInt(), ty)
-    }
+    /** Same span rule as the widget sheet, so a widget shows one size everywhere. */
+    private fun spans(info: AppWidgetProviderInfo): Pair<Int, Int> =
+        org.openlauncher.widgets.GridMetrics.spansFor(context, info).let { it.spanX to it.spanY }
 
     fun show() {
         launcher.overlayLayer.addView(this, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))

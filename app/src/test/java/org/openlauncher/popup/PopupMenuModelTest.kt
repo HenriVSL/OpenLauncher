@@ -92,14 +92,6 @@ class PopupMenuModelTest {
         assertTrue(PopupMenuModel.forSearchBar(inLayout = true).iconRow.isEmpty())
     }
 
-    @Test
-    fun widgetSpanUsesPlatformCellRule() {
-        assertEquals(1, Shortcuts.spanFor(40))
-        assertEquals(2, Shortcuts.spanFor(110))
-        assertEquals(3, Shortcuts.spanFor(111))
-        assertEquals(4, Shortcuts.spanFor(250))
-        assertEquals(5, Shortcuts.spanFor(40, targetCells = 5))
-    }
 
     @Test
     fun apkNameIsSanitized() {
