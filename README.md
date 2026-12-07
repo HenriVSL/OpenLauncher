@@ -7,7 +7,7 @@ An open-source Android home-screen launcher with the feature set of a full-featu
 - **Search:** local search window with top hit and inline completion, apps, folders, contacts, app shortcuts, calendar events, calculator, unit conversions, package tracking numbers, "Search with" providers (including custom URL templates) and optional web suggestions.
 - **Popups and editing:** long-press popups with app shortcuts and notifications, per-icon label, icon and swipe-up/down actions, icon packs (ADW `appfilter.xml`), icon shapes, a built-in icon set.
 - **Gestures:** 14 bindable inputs (swipes, double tap, two-finger swipes, pinch, rotation, Home button) mapped to apps, shortcuts or launcher actions.
-- **Feed page:** frequently used apps and shortcuts plus rule-based cards (media controls, games, photos, screenshots, map locations) shown on schedules you set.
+- **Feed page:** a widget page left of the first home page: a scrolling column of any app widgets, with an optional search bar, tap-to-add picker, resizing, reordering and nested scrolling for list widgets.
 - **Notification badges:** dynamic, dot or numeric badges, rolled up onto folders.
 - **Style:** Material You, wallpaper or custom palettes; light, dark, auto and scheduled modes; per-surface colours and transparency.
 - **Backup:** export/import settings and layout, full local backups, share, restore, reset; first-run import from Nova, Lawnchair and Launcher3-style backup files.
@@ -18,7 +18,7 @@ See [DESIGN.md](DESIGN.md) for the full specification.
 
 - No AI features, no analytics, no ad or tracking SDKs.
 - The only network access is optional search web suggestions (Google or DuckDuckGo, or turn them off).
-- Contacts, calendar, photos and notification access are requested only when you turn on the feature that needs them.
+- Contacts, calendar and notification access are requested only when you turn on the feature that needs them.
 
 ## Requirements
 
@@ -42,10 +42,9 @@ Kotlin, Android Views, AGP 9 (built-in Kotlin), minSdk 26, targetSdk 36. Depende
 | Feature | Permission / access |
 | --- | --- |
 | Screen lock, recent apps, quick settings gestures | Accessibility service (device admin as a screen-lock fallback) |
-| Notification badges, media card | Notification access |
+| Notification badges | Notification access |
 | Contact search | Contacts |
 | Calendar integration | Calendar |
-| Photos / Screenshots cards | Photos and videos |
 
 ## License
 
