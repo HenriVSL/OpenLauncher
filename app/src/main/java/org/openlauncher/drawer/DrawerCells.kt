@@ -20,6 +20,7 @@ import androidx.core.graphics.ColorUtils
 import org.openlauncher.R
 import org.openlauncher.app
 import org.openlauncher.model.AppInfo
+import org.openlauncher.notifications.BadgeBinder
 import org.openlauncher.ui.IconView
 
 /** What drawer cells report back to the controller. */
@@ -89,12 +90,14 @@ class DrawerCells(private val context: Context, private val callbacks: DrawerCal
     fun bindApp(v: IconView, app: AppInfo) {
         v.tag = app
         v.bind(icons.get(app.key), app.label)
+        BadgeBinder.bind(v, app.key)
     }
 
     fun folderIcon(folder: DrawerFolder): Drawable =
         FolderPreviewDrawable(folder.apps.take(4).map { icons.get(it.key) }, colors.field)
 
     fun bindFolder(v: IconView, folder: DrawerFolder) {
+        BadgeBinder.unbind(v)
         v.tag = folder
         v.bind(folderIcon(folder), folder.name)
     }
@@ -209,6 +212,23 @@ class DrawerCells(private val context: Context, private val callbacks: DrawerCal
                 v.tag = null; v.visibility = View.INVISIBLE
             }
         }
+    }
+
+    // ---- Cards ----
+
+    /** The drawer's CardsHost view; moved into whichever slot is bound (slots may be recreated). */
+    var cardsView: View? = null
+
+    fun newCardsSlot(): android.widget.FrameLayout = android.widget.FrameLayout(context).apply {
+        setPadding(dp(12), dp(4), dp(12), dp(4))
+        layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    }
+
+    fun bindCards(slot: android.widget.FrameLayout) {
+        val v = cardsView ?: return
+        if (v.parent === slot) return
+        (v.parent as? ViewGroup)?.removeView(v)
+        slot.addView(v, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     // ---- Divider ----

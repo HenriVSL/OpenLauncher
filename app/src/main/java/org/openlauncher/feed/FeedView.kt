@@ -156,6 +156,7 @@ class FeedView(context: Context, private val launcher: Launcher, val colors: Fee
             IconView(context).apply {
                 useSurfaceStyle(colors.card.text)
                 bind(icons.get(a.key), a.label)
+                org.openlauncher.notifications.BadgeBinder.bind(this, a.key)
                 setOnClickListener { AppActions.launch(context, a.key, it) }
                 setOnLongClickListener { launcher.popup.showForApp(a, it, Surface.DRAWER); true }
             }

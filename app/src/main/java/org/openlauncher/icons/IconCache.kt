@@ -1,5 +1,6 @@
 package org.openlauncher.icons
 
+import org.openlauncher.icons.builtin.BuiltInIcons
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -128,6 +129,7 @@ class IconCache(context: Context, private val apps: AppRepository) {
                 if (i <= 0) null else packDrawable(rest.substring(0, i), rest.substring(i + 1))
                     ?.let { renderer.render(it, IconRenderer.Kind.AS_IS, s) }
             }
+            ref.startsWith(BuiltInIcons.SCHEME) -> BuiltInIcons.resolve(ctx, ref)?.let { renderer.render(it, IconRenderer.Kind.AS_IS, s) }
             else -> null
         } ?: return null
         cache.put(cacheKey, bmp)

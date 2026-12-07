@@ -21,6 +21,7 @@ class LayoutSerializerTest {
         BackupItem(6, ItemType.APP, Container.DOCK, cellX = 0, component = "com.c/.C", userSerial = work, customIcon = "file:abc.png"),
         BackupItem(7, ItemType.DEEP_SHORTCUT, Container.DESKTOP, component = "com.b/.B", userSerial = main, intentUri = "new_tab", customIcon = "pack:icons/b"),
         BackupItem(8, ItemType.INTENT_SHORTCUT, Container.DESKTOP, intentUri = "tel:1#Intent;end", title = "Mum", subX = 1, subY = 1),
+        BackupItem(10, ItemType.APP, Container.DESKTOP, cellX = 3, component = "com.a/.A", userSerial = main, customIcon = "builtin:phone"),
     )
 
     @Test fun fullRoundTripPreservesEverything() {
@@ -36,6 +37,7 @@ class LayoutSerializerTest {
         assertNull(dock.item.customIcon) // file icons do not travel
         assertEquals("pack:icons/b", portable.first { it.item.id == 7L }.item.customIcon)
         assertEquals("app_drawer", portable.first { it.item.id == 1L }.item.swipeUp)
+        assertEquals("builtin:phone", portable.first { it.item.id == 10L }.item.customIcon)
     }
 
     @Test fun planMatchesInstalledAppsAndRenumbers() {

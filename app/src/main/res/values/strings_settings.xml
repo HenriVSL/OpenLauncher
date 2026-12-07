@@ -255,15 +255,10 @@
     <string name="settings_badges_in_popup_summary">Show notification content in the long-press popup</string>
     <string name="settings_badges_test">Test notification badge</string>
     <string name="settings_badges_test_summary">Posts a notification so a badge appears on the settings icon</string>
-    <string name="settings_badges_test_text">This notification tests badges. Tap to dismiss.</string>
-    <string name="settings_badges_test_channel">Badge test</string>
 
     <!-- Placeholders -->
-    <string name="settings_cards_placeholder">Cards (media controls, games, photos, screenshots, map locations) are not available yet.</string>
-    <string name="settings_integrations_placeholder">Integrations (Calendar and app-published shortcuts) are not available yet. Account-based services are out of scope.</string>
     <string name="settings_quick_start">Quick start</string>
     <string name="settings_quick_start_summary">Re-run first-run setup</string>
-    <string name="settings_quick_start_placeholder">Quick start will offer to import your home layout from the system launcher and popular launchers\' backup files. It is not available yet.</string>
 
     <!-- Backup & restore -->
     <string name="settings_backup_portable">Portable files</string>

@@ -164,6 +164,7 @@ class EditShortcutDialog(private val launcher: Launcher) {
             val label = IconPacks.installed(launcher).firstOrNull { it.packageName == pkg }?.label ?: pkg
             launcher.getString(R.string.popup_icon_source_pack, label)
         }
+        ref.startsWith(org.openlauncher.icons.builtin.BuiltInIcons.SCHEME) -> launcher.getString(R.string.builtin_icon_source)
         ref.startsWith(IconCache.APP) -> {
             val label = AppKey.unflatten(ref.removePrefix(IconCache.APP))?.let { app.apps.find(it)?.label } ?: "?"
             launcher.getString(R.string.popup_icon_source_app, label)

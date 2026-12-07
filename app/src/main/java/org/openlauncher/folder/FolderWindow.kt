@@ -269,6 +269,7 @@ class FolderWindow(
         v.setPadding(0, style.dp(8), 0, 0)
         v.bind(app.icons.getForItem(item), FolderActions.labelOf(launcher, item))
         v.tag = item
+        org.openlauncher.notifications.BadgeBinder.bind(v, item)
         v.setOnTouchListener(LongPressDrag(
             onClick = { view ->
                 FolderActions.launchItem(launcher, item, view)

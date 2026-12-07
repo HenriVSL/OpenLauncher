@@ -38,7 +38,6 @@ object SettingsScreens {
     const val INTEGRATIONS = "integrations"
     const val BADGES = "badges"
     const val BACKUP = "backup"
-    const val QUICK_START = "quick_start"
     const val ABOUT = "about"
     /** Style colour pages: "style_" + StyleSurface.key, e.g. "style_drawer". */
     const val STYLE_PREFIX = "style_"

@@ -45,6 +45,7 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
     fun show() {
         val options = arrayOf(
             launcher.getString(R.string.icons_source_pack),
+            launcher.getString(R.string.builtin_icon_source),
             launcher.getString(R.string.icons_source_apps),
             launcher.getString(R.string.icons_source_gallery),
             launcher.getString(R.string.icons_source_reset),
@@ -54,9 +55,10 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> pickPack()
-                    1 -> pickApp()
-                    2 -> pickGallery()
-                    3 -> onPicked(null)
+                    1 -> org.openlauncher.icons.builtin.BuiltInIcons.showPicker(launcher) { onPicked(it) }
+                    2 -> pickApp()
+                    3 -> pickGallery()
+                    4 -> onPicked(null)
                 }
             }
             .show()

@@ -69,15 +69,38 @@ object PlaybackMath {
         return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
     }
 
-    data class Candidate(val packageName: String, val isPlaying: Boolean, val hasMetadata: Boolean)
+    /** Stopped, errored and empty sessions linger after playback ends; don't show them. */
+    fun isShowableState(state: Int): Boolean = when (state) {
+        PlaybackState.STATE_NONE, PlaybackState.STATE_STOPPED, PlaybackState.STATE_ERROR -> false
+        else -> true
+    }
+
+    data class Candidate(val packageName: String, val isPlaying: Boolean, val hasMetadata: Boolean, val showable: Boolean = true)
 
     /**
-     * Index of the session to show: the first playing one, else the first with metadata (sessions
-     * come in the system's priority order). Excluded packages are skipped. -1 for none.
+     * Index of the session to show: the first playing one, else the paused session of
+     * [lastPlaying] (so the card doesn't hop to another app on pause), else the first remaining
+     * one (sessions come in the system's priority order). Excluded packages, sessions without
+     * metadata and stopped sessions are skipped. -1 for none.
      */
-    fun choose(candidates: List<Candidate>, excluded: Set<String>): Int {
-        val ok = candidates.withIndex().filter { it.value.packageName !in excluded && it.value.hasMetadata }
-        return (ok.firstOrNull { it.value.isPlaying } ?: ok.firstOrNull())?.index ?: -1
+    fun choose(candidates: List<Candidate>, excluded: Set<String>, lastPlaying: String? = null): Int {
+        val ok = candidates.withIndex().filter { it.value.packageName !in excluded && it.value.hasMetadata && it.value.showable }
+        return (ok.firstOrNull { it.value.isPlaying }
+            ?: ok.firstOrNull { it.value.packageName == lastPlaying }
+            ?: ok.firstOrNull())?.index ?: -1
+    }
+
+    /** BitmapFactory inSampleSize (a power of two) that brings [w]×[h] down to at most about [maxPx] per side. */
+    fun sampleSize(w: Int, h: Int, maxPx: Int): Int {
+        var s = 1
+        while (w / (s * 2) >= maxPx || h / (s * 2) >= maxPx) s *= 2
+        return s
+    }
+
+    /** Artwork URIs we may open without network access. */
+    fun isLocalArtUri(uri: String): Boolean {
+        val scheme = uri.substringBefore(':', "").lowercase()
+        return scheme == "content" || scheme == "android.resource" || scheme == "file"
     }
 }
 
@@ -114,6 +137,12 @@ class MediaSessionWatcher private constructor(context: Context) {
     private var connectionJob: Job? = null
     private var controllers: List<MediaController> = emptyList()
     private var current: MediaController? = null
+    private var lastPlayingPackage: String? = null
+
+    /** Artwork loaded from METADATA_KEY_*_URI, by URI; a null value marks a failed load. */
+    private val artCache = object : android.util.LruCache<String, ArtEntry>(6) {}
+    private val artLoading = HashSet<String>()
+    private class ArtEntry(val bitmap: Bitmap?)
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list -> setControllers(list.orEmpty()) }
 
@@ -163,16 +192,48 @@ class MediaSessionWatcher private constructor(context: Context) {
 
     private fun recompute() {
         val candidates = controllers.map { c ->
+            val st = c.playbackState?.state ?: PlaybackState.STATE_NONE
             PlaybackMath.Candidate(
                 c.packageName,
-                PlaybackMath.isPlayingState(c.playbackState?.state ?: PlaybackState.STATE_NONE),
+                PlaybackMath.isPlayingState(st),
                 c.metadata?.let { it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) } != null,
+                // A session without a playback state yet (just created) still counts.
+                c.playbackState == null || PlaybackMath.isShowableState(st),
             )
         }
-        val i = PlaybackMath.choose(candidates, excludedPackages)
+        val i = PlaybackMath.choose(candidates, excludedPackages, lastPlayingPackage)
         val c = controllers.getOrNull(i)
         current = c
+        if (c != null && candidates[i].isPlaying) lastPlayingPackage = c.packageName
         _state.value = c?.let(::stateOf)
+    }
+
+    /**
+     * Artwork published only as a URI (METADATA_KEY_ART_URI / ALBUM_ART_URI / DISPLAY_ICON_URI):
+     * returns the cached bitmap, or starts loading it off the main thread and recomputes when done.
+     * Only local schemes are opened (no network).
+     */
+    private fun artFromUri(uri: String?): Bitmap? {
+        if (uri == null || !PlaybackMath.isLocalArtUri(uri)) return null
+        artCache.get(uri)?.let { return it.bitmap }
+        if (!artLoading.add(uri)) return null
+        scope.launch {
+            val bmp = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { decodeArt(uri) }.getOrNull() }
+            artLoading.remove(uri)
+            artCache.put(uri, ArtEntry(bmp))
+            if (bmp != null) recompute()
+        }
+        return null
+    }
+
+    private fun decodeArt(uri: String): Bitmap? {
+        val u = android.net.Uri.parse(uri)
+        val cr = ctx.contentResolver
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        cr.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = PlaybackMath.sampleSize(bounds.outWidth, bounds.outHeight, ART_MAX_PX) }
+        return cr.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
     }
 
     private fun stateOf(c: MediaController): MediaState {
@@ -187,7 +248,8 @@ class MediaSessionWatcher private constructor(context: Context) {
             title = text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
             artist = text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
             album = text(MediaMetadata.METADATA_KEY_ALBUM),
-            artwork = bitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON),
+            artwork = bitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                ?: artFromUri(text(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)),
             isPlaying = PlaybackMath.isPlayingState(ps?.state ?: PlaybackState.STATE_NONE),
             durationMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0) ?: 0,
             positionMs = ps?.position ?: 0,
@@ -216,7 +278,13 @@ class MediaSessionWatcher private constructor(context: Context) {
         return sendPendingIntent(ctx, pi)
     }
 
+    /** Re-checks access and re-registers (after the user returns from the access screen). */
+    fun refresh() {
+        if (refs > 0) register()
+    }
+
     companion object {
+        private const val ART_MAX_PX = 512
         @Volatile private var instance: MediaSessionWatcher? = null
 
         fun get(context: Context): MediaSessionWatcher =
