@@ -87,7 +87,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         home.editBar.house.setOnClickListener { setDefaultPage(home.workspace.currentPage) }
         home.editBar.wallpapers.setOnClickListener { openWallpaperPicker() }
         home.editBar.settings.setOnClickListener {
-            runCatching { launcher.startActivity(Intent(launcher, SettingsActivity::class.java)) }
+            runCatching { launcher.startActivity(SettingsActivity.intent(launcher)) }
         }
         launcher.lifecycle.addObserver(LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_DESTROY) scope.cancel() })
         home.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {

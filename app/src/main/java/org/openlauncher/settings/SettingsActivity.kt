@@ -100,6 +100,15 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         prefs.registerOnSharedPreferenceChangeListener(themeListener)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Start over from the root, then open the requested screen (if any).
+        val fm = supportFragmentManager
+        if (fm.backStackEntryCount > 0) fm.popBackStackImmediate(fm.getBackStackEntryAt(0).id, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        intent.getStringExtra(EXTRA_SCREEN)?.let { open(it) }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBundle(STATE_TABS, Bundle().apply { tabState.forEach { (k, v) -> putInt(k, v) } })
@@ -151,7 +160,14 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         const val EXTRA_SCREEN = "org.openlauncher.extra.SETTINGS_SCREEN"
         private const val STATE_TABS = "tabs"
 
+        /**
+         * Reuses a settings task left in the background (onNewIntent) instead of just bringing
+         * it to the front on whatever screen it was showing.
+         */
         fun intent(context: Context, screen: String? = null): Intent =
-            Intent(context, SettingsActivity::class.java).apply { screen?.let { putExtra(EXTRA_SCREEN, it) } }
+            Intent(context, SettingsActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                screen?.let { putExtra(EXTRA_SCREEN, it) }
+            }
     }
 }

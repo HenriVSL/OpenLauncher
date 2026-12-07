@@ -70,7 +70,7 @@ class ActionControllerImpl(private val launcher: Launcher) : ActionController {
         LauncherAction.DEFAULT_PAGE -> { launcher.home.goToDefaultPage(); true }
         LauncherAction.DESKTOP_PREVIEWS -> { launcher.home.enterEditMode(); true }
         LauncherAction.LAUNCHER_SETTINGS -> {
-            runCatching { launcher.startActivity(Intent(launcher, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+            runCatching { launcher.startActivity(SettingsActivity.intent(launcher)) }.isSuccess
         }
     }
 

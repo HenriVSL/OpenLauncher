@@ -177,16 +177,11 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
     private fun createIcon(item: LayoutItem, labels: Map<org.openlauncher.model.AppKey, String>): IconView {
         val iv = IconView(launcher)
         styleIcon(iv, item)
-        var icon: Drawable = launcher.app.icons.getForItem(item)
+        // IconCache renders shortcut icons in the current icon shape too.
+        val icon: Drawable = launcher.app.icons.getForItem(item)
         var label: CharSequence = item.title?.takeIf { it.isNotEmpty() } ?: item.appKey?.let { labels[it] } ?: ""
-        if (item.type == ItemType.DEEP_SHORTCUT) {
-            shortcutFor(item)?.let { si ->
-                if (item.title == null) label = si.shortLabel ?: label
-                if (item.customIcon == null) {
-                    runCatching { launcherApps.getShortcutIconDrawable(si, launcher.resources.displayMetrics.densityDpi) }
-                        .getOrNull()?.let { icon = it }
-                }
-            }
+        if (item.type == ItemType.DEEP_SHORTCUT && item.title == null) {
+            shortcutFor(item)?.let { si -> label = si.shortLabel ?: label }
         }
         iv.bind(icon, label)
         return iv
