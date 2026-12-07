@@ -28,7 +28,9 @@ import org.openlauncher.icons.IconShapes
 import org.openlauncher.icons.IconsExtraPrefs
 import org.openlauncher.model.Container
 import org.openlauncher.model.LayoutItem
-import org.openlauncher.popup.PopupStyle
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeSurface
+import org.openlauncher.theme.ThemeViews
 import org.openlauncher.ui.IconView
 
 /**
@@ -66,13 +68,8 @@ data class FolderIconStyle(
 }
 
 object FolderStyle {
-    /** Folder window colour: Material surface with Settings → Style → Folders transparency. */
-    fun windowColor(context: Context): Int {
-        val base = PopupStyle(context).surface
-        val transparency = context.app.prefs[Prefs.FOLDER_TRANSPARENCY].coerceIn(0, 100)
-        val alpha = 255 * (100 - transparency) / 100
-        return (base and 0x00FFFFFF) or (alpha shl 24)
-    }
+    /** Folder window colour: Style → Folders surface with its transparency (theming engine). */
+    fun windowColor(context: Context): Int = LauncherTheme.get(context).colors(ThemeSurface.FOLDER).background
 }
 
 /**
@@ -155,7 +152,7 @@ object FolderIcons {
     fun createIconView(launcher: Launcher, folder: LayoutItem): IconView {
         val app = launcher.app
         val v = IconView(launcher)
-        v.useDesktopStyle()
+        ThemeViews.desktopLabel(v, LauncherTheme.get(launcher).colors(ThemeSurface.HOME))
         val p = app.prefs
         val inDock = folder.container == Container.DOCK
         val homeSize = p[Prefs.HOME_ICON_SIZE]
@@ -207,6 +204,6 @@ object FolderIcons {
 
     private fun badgeDot(context: Context): Drawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(PopupStyle(context).primary)
+        setColor(LauncherTheme.get(context).colors(ThemeSurface.FOLDER).accent)
     }
 }

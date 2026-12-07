@@ -15,7 +15,7 @@ import androidx.core.view.updatePadding
 import com.google.android.material.appbar.MaterialToolbar
 import org.openlauncher.R
 import org.openlauncher.integrations.IntegrationsSettingsFragment
-import org.openlauncher.settings.SettingsTheme
+import org.openlauncher.theme.ThemeActivities
 
 /**
  * Stand-alone host for the Cards and Integrations settings pages, so the feed (gear buttons,
@@ -24,7 +24,7 @@ import org.openlauncher.settings.SettingsTheme
 class FeedSettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        SettingsTheme.applyTo(this)
+        ThemeActivities.attach(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

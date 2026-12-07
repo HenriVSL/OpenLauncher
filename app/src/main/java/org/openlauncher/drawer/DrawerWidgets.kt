@@ -96,14 +96,15 @@ class DrawerSearchField(context: Context) : LinearLayout(context) {
     }
 
     fun applyColors(c: DrawerColors) {
-        background = GradientDrawable().apply { setColor(c.field); cornerRadius = dp(24).toFloat() }
-        edit.setTextColor(c.text)
-        edit.setHintTextColor(c.textSecondary)
-        val tint = ColorStateList.valueOf(c.textSecondary)
+        background = GradientDrawable().apply { setColor(c.searchField); cornerRadius = dp(24).toFloat() }
+        edit.setTextColor(c.fieldText)
+        edit.setHintTextColor(c.fieldTextSecondary)
+        edit.highlightColor = ColorUtils.setAlphaComponent(c.fieldAccent, 0x66)
+        val tint = ColorStateList.valueOf(c.fieldTextSecondary)
         icon.imageTintList = tint
         clear.imageTintList = tint
-        everywhere.imageTintList = ColorStateList.valueOf(c.accent)
-        val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(c.text, 0x22))
+        everywhere.imageTintList = ColorStateList.valueOf(c.fieldAccent)
+        val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(c.fieldText, 0x22))
         clear.background = RippleDrawable(ripple, null, null)
         everywhere.background = RippleDrawable(ripple, null, null)
     }

@@ -19,37 +19,38 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.R as MR
+import org.openlauncher.theme.LauncherTheme
 
-/** Colours (from the Material 3 theme, so Material You on Android 12+) and view builders. */
+/**
+ * Colours and view builders. The search window has no Style page of its own: it follows the
+ * launcher-wide scheme (Style → Palette and Mode) from the theming engine.
+ */
 class SearchUi(val ctx: Context) {
     private val density = ctx.resources.displayMetrics.density
     fun dp(v: Int): Int = (v * density).toInt()
     fun dpf(v: Float): Float = v * density
 
-    private fun color(attr: Int, fallback: Int) = MaterialColors.getColor(ctx, attr, fallback)
+    private val scheme = LauncherTheme.get(ctx).current().scheme
 
-    val surface = color(MR.attr.colorSurface, 0xFFFDFBFF.toInt())
-    val onSurface = color(MR.attr.colorOnSurface, 0xFF1B1B1F.toInt())
-    val onSurfaceVariant = color(MR.attr.colorOnSurfaceVariant, 0xFF46464F.toInt())
-    val primary = color(androidx.appcompat.R.attr.colorPrimary, 0xFF3F6FD8.toInt())
-    val container = color(MR.attr.colorSurfaceContainerHigh, 0xFFECEAF0.toInt())
-    val containerHighest = color(MR.attr.colorSurfaceContainerHighest, 0xFFE4E2E9.toInt())
-    val secondaryContainer = color(MR.attr.colorSecondaryContainer, 0xFFDDE1F9.toInt())
-    val onSecondaryContainer = color(MR.attr.colorOnSecondaryContainer, 0xFF161B2C.toInt())
-    val outline = color(MR.attr.colorOutlineVariant, 0xFFC6C5D0.toInt())
+    val surface = scheme.surface
+    val onSurface = scheme.onSurface
+    val onSurfaceVariant = scheme.onSurfaceVariant
+    val primary = scheme.primary
+    val container = scheme.surfaceContainerHigh
+    val containerHighest = scheme.surfaceContainerHighest
+    val secondaryContainer = scheme.secondaryContainer
+    val onSecondaryContainer = scheme.onSecondaryContainer
+    val outline = scheme.outlineVariant
 
     fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dpf(radiusDp.toFloat())
     }
 
+    /** Press feedback in the scheme's text colour (the Launcher theme ignores Style → Mode). */
     fun ripple(borderless: Boolean = false): Drawable? {
-        val tv = TypedValue()
-        val attr = if (borderless) android.R.attr.selectableItemBackgroundBorderless else android.R.attr.selectableItemBackground
-        ctx.theme.resolveAttribute(attr, tv, true)
-        return if (tv.resourceId != 0) ContextCompat.getDrawable(ctx, tv.resourceId) else null
+        val color = ColorStateList.valueOf((onSurface and 0x00FFFFFF) or 0x1F000000)
+        return android.graphics.drawable.RippleDrawable(color, null, if (borderless) null else android.graphics.drawable.ColorDrawable(-1))
     }
 
     fun icon(resId: Int, tint: Int = onSurfaceVariant): Drawable? =

@@ -1,8 +1,20 @@
 # Theming engine: integration guide
 
 The `theme/` package implements DESIGN.md → Customization and settings → **Style tab** (palette, mode, per-surface
-colours and transparency), Feed → **Theme**, and Look & feel → **Dark icons**. Nothing outside `theme/` uses it yet.
-This guide lists, per surface, the code that picks colours today and the call that replaces it.
+colours and transparency), Feed → **Theme**, and Look & feel → **Dark icons** / **Transparent bars**. It is applied
+to every launcher surface (the per-surface notes below describe how); `settings/ThemeModeResolver` and
+`settings/SettingsTheme` are gone.
+
+Integration helpers added on top of the engine:
+
+- `SystemBars.apply(launcher)`: bar icon tint for the topmost surface (immersive folder, immersive search, drawer,
+  feed via `setExtraSurface`, else home with Dark icons) and the black bars when Transparent notification /
+  navigation bar is off (`attachScrims`, views in the home layer). Surfaces call it on open/close instead of
+  saving/restoring tints; `Launcher`'s theme observer calls it on every theme change. Pure part: `SystemBarLogic`.
+- `ThemeActivities.attach(activity)`: settings app, action picker, quick start, feed settings, pin item.
+- `ThemeContexts.forDialog(ctx)` (wraps the Launcher only), `ThemeContexts.dialogColors(ctx)` (content inside a
+  wrapped dialog), `ThemeContexts.settingsDark(state)` (a custom Settings surface picks the light/dark theme).
+- `ThemeViews.desktopLabel(iconView, home)`, `ThemeViews.snackbar(bar, c)`.
 
 ## API in one screen
 

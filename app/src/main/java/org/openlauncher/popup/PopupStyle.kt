@@ -6,22 +6,34 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.View
-import com.google.android.material.color.MaterialColors
 import org.openlauncher.Launcher
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.model.LayoutItem
-import com.google.android.material.R as MR
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.SurfaceColors
+import org.openlauncher.theme.ThemeContexts
+import org.openlauncher.theme.ThemeSurface
+import org.openlauncher.theme.ThemeViews
 
-/** Material You colours and small view helpers shared by popups, sheets and folder windows. */
-class PopupStyle(private val context: Context) {
-    val surface = MaterialColors.getColor(context, MR.attr.colorSurfaceContainer, 0xFFF3EDF7.toInt())
-    val surfaceHigh = MaterialColors.getColor(context, MR.attr.colorSurfaceContainerHigh, 0xFFECE6F0.toInt())
-    val onSurface = MaterialColors.getColor(context, MR.attr.colorOnSurface, 0xFF1D1B20.toInt())
-    val onSurfaceVariant = MaterialColors.getColor(context, MR.attr.colorOnSurfaceVariant, 0xFF49454F.toInt())
-    val primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4.toInt())
-    val outline = MaterialColors.getColor(context, MR.attr.colorOutlineVariant, 0xFFCAC4D0.toInt())
+/**
+ * Colours (Style → Popup menu, from the theming engine) and small view helpers shared by popups,
+ * sheets and folder windows. Pass [colors] to paint content that sits on another background, e.g.
+ * [ThemeContexts.dialogColors] for views inside a Material dialog.
+ */
+class PopupStyle(
+    private val context: Context,
+    val colors: SurfaceColors = LauncherTheme.get(context).colors(ThemeSurface.POPUP),
+) {
+    /** Card background; carries Style → Popup menu → Transparency. */
+    val surface = colors.background
+    val surfaceHigh = colors.container
+    val onSurface = colors.text
+    val onSurfaceVariant = colors.secondaryText
+    val primary = colors.accent
+    val outline = colors.divider
+    val onPrimary = colors.onAccent
     val radiusPx get() = dp(context.app.prefs[Prefs.POPUP_RADIUS]).toFloat()
 
     fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
@@ -35,7 +47,7 @@ class PopupStyle(private val context: Context) {
     /** Borderless-ish press feedback that stays inside the card's corners. */
     fun ripple(radius: Float = 0f): RippleDrawable {
         val mask = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = radius }
-        return RippleDrawable(ColorStateList.valueOf((onSurface and 0x00FFFFFF) or 0x1F000000), null, mask)
+        return RippleDrawable(ColorStateList.valueOf(colors.ripple), null, mask)
     }
 
     fun spSize(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, context.resources.displayMetrics)
@@ -81,8 +93,11 @@ object UndoBar {
         // Widget ids are released only once Undo is no longer possible.
         val commit = { snapshot.filter { it.type == org.openlauncher.model.ItemType.WIDGET }.forEach { launcher.widgets.deleteWidget(it) } }
         if (!launcher.app.prefs[Prefs.LF_UNDO_BAR]) { commit(); return }
-        val bar = com.google.android.material.snackbar.Snackbar.make(
-            launcher.root, org.openlauncher.R.string.popup_item_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG,
+        val bar = ThemeViews.snackbar(
+            com.google.android.material.snackbar.Snackbar.make(
+                launcher.root, org.openlauncher.R.string.popup_item_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG,
+            ),
+            LauncherTheme.get(launcher).colors(ThemeSurface.POPUP),
         )
         bar.setAction(org.openlauncher.R.string.popup_undo) { restore(launcher, snapshot) }
         bar.addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {

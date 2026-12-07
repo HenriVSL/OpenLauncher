@@ -32,7 +32,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -69,6 +68,7 @@ import org.openlauncher.search.logic.RecentSearches
 import org.openlauncher.search.logic.SearchProvider
 import org.openlauncher.search.logic.SearchProviders
 import org.openlauncher.search.logic.UnitConverter
+import org.openlauncher.theme.SystemBars
 import org.openlauncher.ui.IconView
 import org.openlauncher.util.AppActions
 import kotlin.math.hypot
@@ -164,22 +164,12 @@ internal class SearchWindow(
         loadShortcuts()
     }
 
-    private var savedLightBars: Pair<Boolean, Boolean>? = null
-
     /** Immersive mode covers the wallpaper with the surface colour; keep status/nav icons legible. */
-    private fun matchSystemBarIcons() {
-        val c = WindowCompat.getInsetsController(launcher.window, root)
-        savedLightBars = c.isAppearanceLightStatusBars to c.isAppearanceLightNavigationBars
-        val light = ColorUtils.calculateLuminance(ui.surface) > 0.5
-        c.isAppearanceLightStatusBars = light
-        c.isAppearanceLightNavigationBars = light
-    }
+    private fun matchSystemBarIcons() = SystemBars.apply(launcher)
 
+    /** Runs after the controller has dropped this window, so home's (or the drawer's) tint comes back. */
     private fun restoreSystemBarIcons() {
-        val saved = savedLightBars ?: return
-        val c = WindowCompat.getInsetsController(launcher.window, root)
-        c.isAppearanceLightStatusBars = saved.first
-        c.isAppearanceLightNavigationBars = saved.second
+        if (immersive) launcher.window.decorView.post { SystemBars.apply(launcher) }
     }
 
     fun dismiss(animated: Boolean) {

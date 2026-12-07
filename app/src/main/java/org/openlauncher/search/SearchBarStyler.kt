@@ -22,7 +22,8 @@ import org.openlauncher.settings.SearchBarLogo
 import org.openlauncher.settings.SearchInterface
 import org.openlauncher.settings.SettingsExtraPrefs
 import org.openlauncher.settings.StyleSurface
-import com.google.android.material.color.MaterialColors
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeViews
 import org.openlauncher.ui.SearchBarView
 import org.openlauncher.util.AppActions
 
@@ -45,15 +46,11 @@ object SearchBarStyler {
         val surface = StyleSurface.SEARCHBAR_DESKTOP
         bar.cornerRadiusDp = prefs[Prefs.SEARCHBAR_RADIUS]
 
-        // Colours (Style → Desktop search bar); 0 = keep the system default look.
-        val alpha = (255 * (100 - prefs[x.transparency(surface)].coerceIn(0, 100)) / 100f).toInt()
-        val base = prefs[x.surfaceColor(surface)].takeIf { it != x.SYSTEM_COLOR } ?: DEFAULT_SURFACE
-        val baseAlpha = (base ushr 24) * alpha / 255
-        bar.surfaceColor = (baseAlpha shl 24) or (base and 0xFFFFFF)
-        bar.hint.setTextColor(prefs[x.textColor(surface)].takeIf { it != x.SYSTEM_COLOR } ?: DEFAULT_TEXT)
-        val accent = prefs[x.accentColor(surface)].takeIf { it != x.SYSTEM_COLOR }
-            ?: MaterialColors.getColor(launcher, androidx.appcompat.R.attr.colorPrimary, DEFAULT_ICON)
-        bar.iconColor = DEFAULT_ICON
+        // Colours (Style → <surface> search bar) from the theming engine: palette or custom
+        // surface/text/accent with the bar's transparency. Before showDate, which reads the hint colour.
+        val colors = LauncherTheme.get(launcher).colors(surface)
+        ThemeViews.searchBar(bar, colors)
+        val accent = colors.accent
         when (prefs[x.SEARCHBAR_DESKTOP_LOGO]) {
             SearchBarLogo.COLOR -> { bar.logo.visibility = View.VISIBLE; bar.logo.imageTintList = ColorStateList.valueOf(accent) }
             SearchBarLogo.MONOCHROME -> bar.logo.visibility = View.VISIBLE
@@ -66,10 +63,6 @@ object SearchBarStyler {
         }
         applyRightIcon(bar, launcher, prefs[Prefs.SEARCHBAR_RIGHT_ICON])
     }
-
-    private const val DEFAULT_SURFACE = 0xE6FFFFFF.toInt()
-    private const val DEFAULT_TEXT = 0xFF444746.toInt()
-    private const val DEFAULT_ICON = 0xFF5F6368.toInt()
 
     /** Search interface → Google app: hands the tap to the Google app's search screen. */
     private fun openGoogleSearch(launcher: Launcher, source: View): Boolean {

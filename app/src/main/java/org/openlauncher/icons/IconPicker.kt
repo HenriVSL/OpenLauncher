@@ -22,6 +22,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.openlauncher.theme.ThemeContexts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +42,8 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
 
     private val icons get() = launcher.app.icons
     private val dp = launcher.resources.displayMetrics.density
+    /** Dialogs and their content follow Style → Palette/Mode (the Launcher's own theme does not). */
+    private val ui by lazy { ThemeContexts.wrap(launcher) }
 
     fun show() {
         val options = arrayOf(
@@ -49,7 +52,7 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
             launcher.getString(R.string.icons_source_gallery),
             launcher.getString(R.string.icons_source_reset),
         )
-        MaterialAlertDialogBuilder(launcher)
+        MaterialAlertDialogBuilder(ui)
             .setTitle(R.string.icons_pick_title)
             .setItems(options) { _, which ->
                 when (which) {
@@ -67,7 +70,7 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
         when {
             packs.isEmpty() -> Toast.makeText(launcher, R.string.icons_no_packs, Toast.LENGTH_SHORT).show()
             packs.size == 1 -> packGrid(packs[0])
-            else -> MaterialAlertDialogBuilder(launcher)
+            else -> MaterialAlertDialogBuilder(ui)
                 .setTitle(R.string.icons_pick_pack)
                 .setItems(packs.map { it.label }.toTypedArray()) { _, i -> packGrid(packs[i]) }
                 .show()
@@ -130,9 +133,9 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
         var dialog: AlertDialog? = null
         val adapter = GridAdapter { dialog?.dismiss(); onChoose(it) }
         adapter.submit(items)
-        val root = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
+        val root = LinearLayout(ui).apply { orientation = LinearLayout.VERTICAL }
         if (searchable) {
-            root.addView(EditText(launcher).apply {
+            root.addView(EditText(ui).apply {
                 hint = launcher.getString(R.string.icons_search_hint)
                 isSingleLine = true
                 addTextChangedListener(object : TextWatcher {
@@ -147,13 +150,13 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
                 leftMargin = (20 * dp).toInt(); rightMargin = (20 * dp).toInt()
             })
         }
-        val rv = RecyclerView(launcher).apply {
-            layoutManager = GridLayoutManager(launcher, 4)
+        val rv = RecyclerView(ui).apply {
+            layoutManager = GridLayoutManager(ui, 4)
             this.adapter = adapter
             setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), 0)
         }
         root.addView(rv, LinearLayout.LayoutParams(MATCH_PARENT, (420 * dp).toInt()))
-        dialog = MaterialAlertDialogBuilder(launcher).setTitle(title).setView(root)
+        dialog = MaterialAlertDialogBuilder(ui).setTitle(title).setView(root)
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
@@ -168,12 +171,12 @@ class IconPicker(private val launcher: Launcher, private val forKey: AppKey?, pr
         inner class VH(val root: LinearLayout, val image: ImageView, val label: TextView) : RecyclerView.ViewHolder(root)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val image = ImageView(launcher)
-            val label = TextView(launcher).apply {
+            val image = ImageView(ui)
+            val label = TextView(ui).apply {
                 textSize = 11f; maxLines = 1; gravity = Gravity.CENTER
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }
-            val root = LinearLayout(launcher).apply {
+            val root = LinearLayout(ui).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())

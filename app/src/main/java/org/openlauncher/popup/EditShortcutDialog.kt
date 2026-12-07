@@ -31,6 +31,7 @@ import org.openlauncher.model.AppInfo
 import org.openlauncher.model.AppKey
 import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
+import org.openlauncher.theme.ThemeContexts
 
 /**
  * The Edit shortcut dialog: icon (tap to pick), label, per-icon Swipe up / Swipe down actions, and
@@ -38,7 +39,9 @@ import org.openlauncher.model.LayoutItem
  * label overrides instead and shows the drawer-groups checklist.
  */
 class EditShortcutDialog(private val launcher: Launcher) {
-    private val style = PopupStyle(launcher)
+    /** Dialog content follows Style → Palette/Mode like the Material dialog around it. */
+    private val ui = ThemeContexts.wrap(launcher)
+    private val style = PopupStyle(launcher, ThemeContexts.dialogColors(launcher))
     private val app get() = launcher.app
 
     // Edited state
@@ -106,18 +109,18 @@ class EditShortcutDialog(private val launcher: Launcher) {
 
     // ---- sections ----
 
-    private fun column() = LinearLayout(launcher).apply {
+    private fun column() = LinearLayout(ui).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(style.dp(24), style.dp(12), style.dp(24), 0)
     }
 
     private fun iconSection(key: AppKey?, source: (String?) -> Drawable?): View {
-        val box = LinearLayout(launcher).apply {
+        val box = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, 0, 0, style.dp(12))
         }
-        preview = ImageView(launcher).apply {
+        preview = ImageView(ui).apply {
             background = style.ripple(style.dpf(36f))
             contentDescription = launcher.getString(R.string.popup_edit_icon)
             setOnClickListener {
@@ -128,7 +131,7 @@ class EditShortcutDialog(private val launcher: Launcher) {
             }
         }
         box.addView(preview, LinearLayout.LayoutParams(style.dp(72), style.dp(72)))
-        caption = TextView(launcher).apply {
+        caption = TextView(ui).apply {
             setTextColor(style.onSurfaceVariant)
             textSize = 13f
             gravity = Gravity.CENTER
@@ -181,7 +184,7 @@ class EditShortcutDialog(private val launcher: Launcher) {
     }
 
     private fun labelField(parent: LinearLayout, hintRes: Int, value: String): TextInputEditText {
-        val layout = TextInputLayout(launcher).apply {
+        val layout = TextInputLayout(ui).apply {
             hint = launcher.getString(hintRes)
             helperText = launcher.getString(R.string.popup_edit_label_hint)
         }
@@ -196,7 +199,7 @@ class EditShortcutDialog(private val launcher: Launcher) {
 
     private fun swipeToOpenSwitch(): View {
         val row = twoLine(R.string.popup_edit_swipe_to_open, launcher.getString(R.string.popup_edit_swipe_to_open_summary))
-        val sw = MaterialSwitch(launcher).apply { isChecked = swipeToOpen; setOnCheckedChangeListener { _, c -> swipeToOpen = c } }
+        val sw = MaterialSwitch(ui).apply { isChecked = swipeToOpen; setOnCheckedChangeListener { _, c -> swipeToOpen = c } }
         row.first.addView(sw)
         row.first.setOnClickListener { sw.toggle() }
         return row.first
@@ -219,16 +222,16 @@ class EditShortcutDialog(private val launcher: Launcher) {
 
     /** A settings-style row: title + summary, with room on the right for a control. */
     private fun twoLine(titleRes: Int, summaryText: String): Pair<LinearLayout, TextView> {
-        val row = LinearLayout(launcher).apply {
+        val row = LinearLayout(ui).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = style.dp(64)
             background = style.ripple(style.dpf(12f))
             isClickable = true
         }
-        val texts = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(TextView(launcher).apply { setText(titleRes); setTextColor(style.onSurface); textSize = 16f })
-        val summary = TextView(launcher).apply { text = summaryText; setTextColor(style.onSurfaceVariant); textSize = 14f }
+        val texts = LinearLayout(ui).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(ui).apply { setText(titleRes); setTextColor(style.onSurface); textSize = 16f })
+        val summary = TextView(ui).apply { text = summaryText; setTextColor(style.onSurfaceVariant); textSize = 14f }
         texts.addView(summary)
         row.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         return row to summary
@@ -245,17 +248,17 @@ class EditShortcutDialog(private val launcher: Launcher) {
         val store = DrawerGroupStore.get(launcher)
         val member = key.flatten()
         val wanted = HashMap<String, Boolean>()
-        content.addView(TextView(launcher).apply {
+        content.addView(TextView(ui).apply {
             setText(R.string.popup_edit_groups)
             setTextColor(style.onSurface)
             textSize = 16f
             setPadding(0, style.dp(12), 0, style.dp(4))
         })
-        val list = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
+        val list = LinearLayout(ui).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
         fun addRow(g: DrawerGroup, checked: Boolean) {
             val kind = launcher.getString(if (g.kind == DrawerGroup.Kind.TAB) R.string.popup_group_tab else R.string.popup_group_folder)
-            list.addView(com.google.android.material.checkbox.MaterialCheckBox(launcher).apply {
+            list.addView(com.google.android.material.checkbox.MaterialCheckBox(ui).apply {
                 text = "${g.name} · $kind"
                 setTextColor(style.onSurface)
                 isChecked = checked
@@ -268,10 +271,10 @@ class EditShortcutDialog(private val launcher: Launcher) {
         ).apply {
             setText(R.string.popup_new_group)
             setOnClickListener {
-                val field = android.widget.EditText(launcher).apply { setSingleLine(); setHint(R.string.popup_group_name) }
-                MaterialAlertDialogBuilder(launcher)
+                val field = android.widget.EditText(ui).apply { setSingleLine(); setHint(R.string.popup_group_name) }
+                MaterialAlertDialogBuilder(ui)
                     .setTitle(R.string.popup_new_group)
-                    .setView(android.widget.FrameLayout(launcher).apply {
+                    .setView(android.widget.FrameLayout(ui).apply {
                         setPadding(style.dp(24), style.dp(8), style.dp(24), 0)
                         addView(field)
                     })
@@ -287,9 +290,9 @@ class EditShortcutDialog(private val launcher: Launcher) {
     }
 
     private fun dialog(titleRes: Int, content: LinearLayout, onSave: () -> Unit) {
-        MaterialAlertDialogBuilder(launcher)
+        MaterialAlertDialogBuilder(ui)
             .setTitle(titleRes)
-            .setView(ScrollView(launcher).apply { addView(content) })
+            .setView(ScrollView(ui).apply { addView(content) })
             .setPositiveButton(R.string.popup_save) { _, _ -> onSave() }
             .setNegativeButton(R.string.popup_cancel, null)
             .show()

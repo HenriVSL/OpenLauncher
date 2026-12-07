@@ -5,8 +5,7 @@ import org.openlauncher.data.TriState
 import org.openlauncher.settings.FeedTheme
 
 /**
- * Pure decisions behind Style → Mode, Feed → Theme and Look & feel → Dark icons. Supersedes
- * settings/ThemeModeResolver (same window semantics) once SettingsTheme is switched to the engine.
+ * Pure decisions behind Style → Mode, Feed → Theme and Look & feel → Dark icons.
  */
 object ThemeModeLogic {
 
@@ -62,6 +61,9 @@ object ThemeModeLogic {
         TriState.OFF -> false
         TriState.AUTO -> wallpaperLight == true
     }
+
+    /** "HH:mm" for a Schedule time stored as minutes after midnight. */
+    fun formatMinutes(m: Int): String = String.format(java.util.Locale.US, "%02d:%02d", (m / 60) % 24, m % 60)
 
     /** Fallback "is the wallpaper light" below Android 12, from its primary colour. */
     fun isLightColor(argb: Int): Boolean = ColorScience.luminance(argb) > 0.5

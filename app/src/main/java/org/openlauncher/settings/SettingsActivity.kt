@@ -19,9 +19,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.android.material.appbar.MaterialToolbar
 import org.openlauncher.R
+import org.openlauncher.theme.ThemeActivities
 import org.openlauncher.actions.ActionPickerActivity
 import org.openlauncher.app
-import org.openlauncher.data.Prefs
 import org.openlauncher.settings.backup.BackupUi
 import org.openlauncher.settings.framework.ScreenFragment
 import org.openlauncher.settings.framework.SettingsHost
@@ -60,16 +60,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         pendingPermission = null
     }
 
-    private val themeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == Prefs.STYLE_MODE.key || key == SettingsExtraPrefs.STYLE_SCHEDULE_DARK_START.key ||
-            key == SettingsExtraPrefs.STYLE_SCHEDULE_DARK_END.key || key == null
-        ) {
-            SettingsTheme.applyTo(this)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        SettingsTheme.applyTo(this)
+        ThemeActivities.attach(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         savedInstanceState?.getBundle(STATE_TABS)?.let { b -> b.keySet().forEach { tabState[it] = b.getInt(it) } }
@@ -97,7 +89,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             intent.getStringExtra(EXTRA_SCREEN)?.let { open(it) }
         }
         updateTitle()
-        prefs.registerOnSharedPreferenceChangeListener(themeListener)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -115,7 +106,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     }
 
     override fun onDestroy() {
-        prefs.unregisterOnSharedPreferenceChangeListener(themeListener)
         backup.destroy()
         super.onDestroy()
     }

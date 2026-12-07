@@ -30,7 +30,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +38,8 @@ import kotlinx.coroutines.withContext
 import org.openlauncher.DragPayload
 import org.openlauncher.Launcher
 import org.openlauncher.R
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeSurface
 import org.openlauncher.Surface
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
@@ -57,11 +58,12 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
     private val dp = ctx.resources.displayMetrics.density
     private fun Int.dp() = (this * dp).toInt()
 
-    private val colorSurface = attr(com.google.android.material.R.attr.colorSurfaceContainerLow, 0xFFF3F3F3.toInt())
-    private val colorPreviewBg = attr(com.google.android.material.R.attr.colorSurfaceContainerHighest, 0xFFE0E0E0.toInt())
-    private val colorOnSurface = attr(com.google.android.material.R.attr.colorOnSurface, 0xFF1B1B1B.toInt())
-    private val colorOnSurfaceVariant = attr(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF444444.toInt())
-    private fun attr(a: Int, fallback: Int) = MaterialColors.getColor(ctx, a, fallback)
+    // Edit-mode chrome: Style → Home screen colours (theming engine).
+    private val colors = LauncherTheme.get(launcher).colors(ThemeSurface.HOME)
+    private val colorSurface = colors.background
+    private val colorPreviewBg = colors.container
+    private val colorOnSurface = colors.text
+    private val colorOnSurfaceVariant = colors.secondaryText
 
     val root = CoordinatorLayout(ctx)
     private val sheet = LinearLayout(ctx)
