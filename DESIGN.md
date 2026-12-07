@@ -1,6 +1,6 @@
 # OpenLauncher — Design Document
 
-Dec 6, 2026 · @Henri
+Dec 6, 2026 · @Henri · revised Dec 7, 2026 (1.1: feed becomes a widget page)
 
 ## Overview
 
@@ -308,7 +308,7 @@ Screen lock uses an accessibility service (preferred, keeps biometrics) or devic
 
 ## Customization and settings
 
-Appearance is split between **Look & feel** (icons, animation, popups, system bars) and the **Style** tab (colour palette, light/dark mode, per-surface colours). The feed page and cards complete the configurable surfaces.
+Appearance is split between **Look & feel** (icons, animation, popups, system bars) and the **Style** tab (colour palette, light/dark mode, per-surface colours). The feed (widget page) completes the configurable surfaces.
 
 ### Settings map
 
@@ -318,10 +318,9 @@ Appearance is split between **Look & feel** (icons, animation, popups, system ba
 | App drawer | Layout, style, colours, rows, opening, hidden apps, groups | App drawer |
 | Folders | Window and folder icon appearance | Folders |
 | Search | Search window, providers, search bars | Search |
-| Cards | Card list and card conditions | This section |
 | Look & feel | Icon style, rotation, app animation, popup menu, drag and drop, notification bar | This section |
 | Gestures & inputs | Home button and gesture bindings | Gestures and navigation |
-| Feed page | Feed page layout and behaviour | This section |
+| Feed page | Widget page layout and behaviour | This section |
 | Integrations | Third-party shortcut sources | Badges and integrations |
 | Notification badges | Badge style | Badges and integrations |
 | Backup & restore | Export, import, backup, reset | Badges and integrations |
@@ -366,29 +365,27 @@ The long-press popup is configurable per surface (**Home** and **Drawer** tabs):
 - Per-surface colour pages, each with Surface, Text and Accent colours plus Transparency: Settings, Home screen, App drawer, Folders, Popup menu, Feed, Desktop search bar, Drawer search bar, Feed search bar. Each page shows a live preview.
 - **Colour picker**: system palette tones or fixed swatches (rows of hues × six shades), and Custom color with a hex and HSV editor.
 
-### Feed page
+### Feed page (widget page)
 
-The feed is an optional page left of the first home page ("Show before first page", on). It holds frequently used apps, suggested shortcut rows and cards. It uses no AI ranking: rows come from local usage counts and cards from user-set rules.
+The feed is an optional page left of the first home page ("Show before first page", on). It is a dedicated widget page: a vertical, scrolling column of ordinary Android app widgets, with an optional search bar at the top. It holds no app icons, shortcut rows or launcher-made cards.
+
+- **Add widget** (+ button at the bottom of the page, also shown on an empty feed): opens a widget picker grouped by app, with search and previews (the same catalogue as the desktop widget sheet). Tapping a widget adds it to the end of the feed; bind permission and the widget's configuration activity run as on the desktop.
+- **Layout**: each widget spans the page width minus padding; its height starts from the widget's own default size and can be changed. Widgets stack in the order the user sets.
+- **Long-press a widget**: Remove (with Undo), Resize (drag a bottom handle to change the height), Move up / Move down (or drag the widget to reorder), Padding, App info, Reconfigure (when the widget supports it).
+- **Scrolling**: the page scrolls vertically; widgets that scroll themselves (lists, agendas) scroll first and hand the scroll back to the page at their ends.
+- Feed widgets are stored in the layout database with the desktop, are part of backups, and have their IDs remapped after a restore.
 
 | Setting | Options | Default |
 | --- | --- | --- |
 | Show before first page | On / off | On |
 | Colors | Background colour and transparency | System, 50% |
-| Frequently used apps / shortcuts | Top rows on or off | On / On |
-| Suggested shortcuts rows | Count | 1 |
-| Show keyboard | Focus search on open | Off |
-| Search bar | Style (see Search) | — |
+| Search bar | On / off, plus style (see Search) | On |
+| Show keyboard | Focus search on open (only with the search bar) | Off |
+| Widget spacing | Gap between widgets in dp | 12 dp |
+| Widget corner radius | Follows Home screen → Widget corner radius | 16 dp |
 | Transition animation | Animation when swiping to the feed | Page |
 | Theme | Follow launcher mode, or a fixed light or dark theme | Follow launcher mode |
 | Edge swipe (advanced) | Swipe in from the left edge of any page to show the feed | Off |
-
-### Cards
-
-Cards are rule-driven panels shown in the feed, the app drawer or search. Each card has a gear page with where and when it appears.
-
-- **Media controls**: now-playing card with artwork, title, artist, play/pause, previous, next, and a seek bar. Settings: show in feed when media plays (on), show in drawer when media plays (off), disabled apps, compact view, Search and Share action buttons.
-- **Add card** (+ button) templates: Games (installed games), Photos (recent photos), Screenshots (recent screenshots), Map locations (favourite places with navigation shortcuts on a schedule).
-- OpenLauncher card conditions are deterministic triggers only: a schedule (time of day, day of week), media playing, and per-app exclusions. No learned suggestions.
 
 ## Badges, integrations, backup and system hooks
 
@@ -437,7 +434,7 @@ OpenLauncher's Quick start has no paywall or subscription upsell.
 | --- | --- |
 | HOME intent-filter activity | Main launcher, plus a "Select default launcher" shortcut to the system chooser |
 | Secondary display launcher | Launcher on external or desktop displays |
-| Notification listener service | Badges, notification content in popups, media card |
+| Notification listener service | Badges, notification content in popups |
 | Accessibility service | Screen lock, recent apps and quick settings actions |
 | Device admin receiver | Screen-lock fallback |
 | LauncherApps and ShortcutManager | App list, work-profile apps, pinned shortcuts, shortcut popups |
@@ -480,6 +477,7 @@ OpenLauncher leaves out every AI feature found in the base launcher, along with 
 | Shortcut integrations | Version 1 ships Calendar and app-published shortcuts only; no account-based services |
 | Category folders | Manifest category plus manual moves; no bundled category list |
 | Additional feed | Dropped; the feed page is OpenLauncher's own only |
+| Feed content (1.1) | The feed is a widget page; rule-driven cards (media controls, games, photos, screenshots, map locations) and the frequent app/shortcut rows were dropped in favour of standard app widgets |
 | Layout import | First-run setup offers import from the system launcher and popular launchers |
 | Weather | Left out entirely; users add any weather widget they like |
 | Icon packs | ADW-format `appfilter.xml`, the common icon-pack standard |
