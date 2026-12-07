@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Built-in icon set (icons/builtin): picker source and icon names -->
+    <string name="builtin_icon_source">Built-in</string>
+    <string name="builtin_icon_picker_title">Built-in icons</string>
+    <string name="builtin_icon_label_phone">Phone</string>
+    <string name="builtin_icon_label_messages">Messages</string>
+    <string name="builtin_icon_label_contacts">Contacts</string>
+    <string name="builtin_icon_label_camera">Camera</string>
+    <string name="builtin_icon_label_gallery">Gallery</string>
+    <string name="builtin_icon_label_browser">Browser</string>
+    <string name="builtin_icon_label_email">Email</string>
+    <string name="builtin_icon_label_calendar">Calendar</string>
+    <string name="builtin_icon_label_clock">Clock</string>
+    <string name="builtin_icon_label_calculator">Calculator</string>
+    <string name="builtin_icon_label_settings">Settings</string>
+    <string name="builtin_icon_label_maps">Maps</string>
+    <string name="builtin_icon_label_music">Music</string>
+    <string name="builtin_icon_label_files">Files</string>
+    <string name="builtin_icon_label_store">Play Store</string>
+    <string name="builtin_icon_label_notes">Notes</string>
+    <string name="builtin_icon_label_video">Video</string>
+    <string name="builtin_icon_label_recorder">Recorder</string>
+    <string name="builtin_icon_label_downloads">Downloads</string>
+    <string name="builtin_icon_label_apps">Apps</string>
+</resources>

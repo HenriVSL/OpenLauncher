@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Built-in icon set (messages): flat circle, white glyph. Generated; keep the set consistent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#1E88E5" android:pathData="M2,24a22,22 0,1 1,44,0a22,22 0,1 1,-44,0z" />
+    <path android:fillColor="#14000000" android:pathData="M2,24a22,22 0,0 0,44,0z" />
+    <group android:translateX="12" android:translateY="12">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M5,4h14a2,2 0,0 1,2,2v9a2,2 0,0 1,-2,2H10l-5,4v-4a2,2 0,0 1,-2,-2V6a2,2 0,0 1,2,-2z" />
+        <path android:fillColor="#1E88E5" android:fillType="evenOdd" android:pathData="M6.7,10.5a1.3,1.3 0,1 1,2.6,0a1.3,1.3 0,1 1,-2.6,0z" />
+        <path android:fillColor="#1E88E5" android:fillType="evenOdd" android:pathData="M10.7,10.5a1.3,1.3 0,1 1,2.6,0a1.3,1.3 0,1 1,-2.6,0z" />
+        <path android:fillColor="#1E88E5" android:fillType="evenOdd" android:pathData="M14.7,10.5a1.3,1.3 0,1 1,2.6,0a1.3,1.3 0,1 1,-2.6,0z" />
+    </group>
+</vector>

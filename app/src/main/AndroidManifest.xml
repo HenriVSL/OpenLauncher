@@ -201,6 +201,16 @@
             android:theme="@style/Theme.OpenLauncher.Settings" />
         <!-- ==== end Feed / cards / integrations area ==== -->
 
+        <!-- ==== Quick start area (quickstart package): first-run setup and layout import ==== -->
+        <activity
+            android:name=".quickstart.QuickStartActivity"
+            android:exported="false"
+            android:label="@string/quickstart_title"
+            android:taskAffinity="org.openlauncher.quickstart"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/Theme.OpenLauncher.Settings" />
+        <!-- ==== end Quick start area ==== -->
+
     </application>
 
 </manifest>

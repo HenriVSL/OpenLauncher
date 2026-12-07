@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings screens added by the Quick start area (settings/screens/Extra*) -->
+
+    <!-- App drawer → Groups -->
+    <string name="extra_groups_title">Groups</string>
+    <string name="extra_groups_summary_none">Tabs, drawer folders and category folders</string>
+    <string name="extra_groups_info">Tabs split the drawer into named pages of apps. Drawer folders group apps without taking them out of the alphabetical list. Neither changes your home screen.</string>
+    <string name="extra_groups_tabs">Tabs</string>
+    <string name="extra_groups_default_tab">Apps</string>
+    <string name="extra_groups_default_tab_summary">All apps, excluding hidden. Always first.</string>
+    <string name="extra_groups_tab_bar_hidden">The tab bar is hidden</string>
+    <string name="extra_groups_tab_bar_show">Tap to show it at the top of the drawer</string>
+    <string name="extra_groups_new_tab">New tab</string>
+    <string name="extra_groups_folders">Drawer folders</string>
+    <string name="extra_groups_folders_empty">No drawer folders yet.</string>
+    <string name="extra_groups_new_folder">New folder</string>
+    <string name="extra_groups_categories">Category folders</string>
+    <string name="extra_groups_categories_switch">Show category folders in the drawer</string>
+    <string name="extra_groups_categories_info">Apps are sorted by the category they declare. Tap a category to move apps in or out; apps that declare none start in Other.</string>
+    <string name="extra_groups_unnamed">Unnamed</string>
+    <string name="extra_groups_move_up">Move up</string>
+    <string name="extra_groups_move_down">Move down</string>
+    <string name="extra_groups_more">More options</string>
+    <string name="extra_groups_choose_apps">Choose apps</string>
+    <string name="extra_groups_rename">Rename</string>
+    <string name="extra_groups_delete">Delete</string>
+    <string name="extra_groups_delete_confirm">Delete \"%1$s\"?</string>
+    <string name="extra_groups_delete_message">The apps stay installed and in the drawer.</string>
+    <string name="extra_groups_default_tab_name">Tab</string>
+    <string name="extra_groups_default_folder_name">Folder</string>
+    <string name="extra_groups_apps_in">Apps in %1$s</string>
+    <string name="extra_groups_search_apps">Search apps</string>
+    <plurals name="extra_groups_app_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="extra_groups_tab_count">
+        <item quantity="one">%d tab</item>
+        <item quantity="other">%d tabs</item>
+    </plurals>
+    <plurals name="extra_groups_folder_count">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+
+    <!-- Search settings live preview -->
+    <string name="extra_search_preview_description">Preview of the search window for \"cal\"</string>
+    <string name="extra_search_preview_no_match">No apps on this phone match \"cal\".</string>
+    <string name="extra_search_preview_caption">Preview · \"cal\"</string>
+</resources>

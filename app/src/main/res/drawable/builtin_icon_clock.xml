@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Built-in icon set (clock): flat circle, white glyph. Generated; keep the set consistent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#5E35B1" android:pathData="M2,24a22,22 0,1 1,44,0a22,22 0,1 1,-44,0z" />
+    <path android:fillColor="#14000000" android:pathData="M2,24a22,22 0,0 0,44,0z" />
+    <group android:translateX="12" android:translateY="12">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M3,12a9,9 0,1 1,18,0a9,9 0,1 1,-18,0z" />
+        <path android:strokeColor="#5E35B1" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,12V7M12,12l3.5,2.2" />
+        <path android:fillColor="#5E35B1" android:fillType="evenOdd" android:pathData="M10.8,12a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0z" />
+    </group>
+</vector>

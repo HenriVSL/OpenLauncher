@@ -96,6 +96,7 @@ class Launcher : AppCompatActivity() {
                 closeTopSurface()
             }
         })
+        org.openlauncher.quickstart.QuickStart.onLauncherCreate(this, savedInstanceState)
     }
 
     /** Look & feel → Allow home screen rotation. */

@@ -45,7 +45,7 @@ object SettingsScreens {
 
     private val screens: Map<String, Screen> by lazy {
         (listOf(Screen(ROOT, R.string.settings_title, build = { RootScreen.build(this) })) +
-            SettingsTabScreens.all + StyleTabScreens.all).associateBy { it.id }
+            SettingsTabScreens.all + StyleTabScreens.all + ExtraScreens.all).associateBy { it.id }
     }
 
     fun get(id: String): Screen? = screens[id]
