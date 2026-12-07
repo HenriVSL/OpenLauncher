@@ -115,7 +115,9 @@ object SettingsTabScreens {
         switch(Prefs.HOME_SHOW_SHADOW, R.string.settings_show_shadow, R.string.settings_show_shadow_summary)
         switch(Prefs.HOME_WIDGET_OVERLAP, R.string.settings_widget_overlap, R.string.settings_widget_overlap_summary)
         switch(Prefs.HOME_OVERLAP_PLACING, R.string.settings_overlap_placing, R.string.settings_overlap_placing_summary)
-        switch(Prefs.HOME_WALLPAPER_ZOOM, R.string.settings_wallpaper_zoom, R.string.settings_wallpaper_zoom_summary)
+        val zoom = org.openlauncher.home.WallpaperZoom.supported
+        switch(Prefs.HOME_WALLPAPER_ZOOM, R.string.settings_wallpaper_zoom, if (zoom) R.string.settings_wallpaper_zoom_summary else R.string.settings_wallpaper_zoom_unavailable)
+            .enabledWhen { zoom }
     }
 
     private fun ScreenScope.dock() {

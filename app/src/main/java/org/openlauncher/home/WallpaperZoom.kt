@@ -72,5 +72,12 @@ class WallpaperZoom(private val view: View) {
             }.getOrNull()
         }
         private val method: Method? get() = if (blocked) null else methodLazy
+
+        /**
+         * Whether the platform lets this app zoom the wallpaper. The call is a hidden API; from
+         * Android 11 on it is blocked for third-party apps targeting recent SDKs, so the setting
+         * can only say it is unavailable there.
+         */
+        val supported: Boolean get() = method != null
     }
 }

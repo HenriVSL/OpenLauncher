@@ -102,6 +102,7 @@
     <string name="settings_overlap_placing_summary">Let any item be dropped on an occupied cell</string>
     <string name="settings_wallpaper_zoom">Wallpaper zoom effects</string>
     <string name="settings_wallpaper_zoom_summary">Zoom the wallpaper when entering the drawer, edit mode or an app</string>
+    <string name="settings_wallpaper_zoom_unavailable">Not available on this Android version: the system only lets its own launcher zoom the wallpaper</string>
 
     <!-- Dock -->
     <string name="settings_dock">Dock</string>
