@@ -42,6 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
@@ -54,10 +56,13 @@ import org.openlauncher.app
 import org.openlauncher.data.BarPlacement
 import org.openlauncher.data.DrawerStyle
 import org.openlauncher.data.DrawerTransition
-import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
+import org.openlauncher.folder.FolderControllerImpl
+import org.openlauncher.folder.FolderIconStyle
+import org.openlauncher.folder.FolderWindow
 import org.openlauncher.model.AppInfo
 import org.openlauncher.model.AppKey
+import org.openlauncher.popup.PopupContainer
 import org.openlauncher.theme.SystemBars
 import org.openlauncher.util.AppActions
 import java.text.Collator
@@ -69,7 +74,7 @@ import kotlin.math.hypot
  * grid, plus tabs (Apps/Work/user tabs), drawer folders and a fast scrollbar.
  */
 class DrawerControllerImpl(private val launcher: Launcher, private val container: FrameLayout) :
-    DrawerController, DrawerCallbacks, DrawerRootView.Listener {
+    DrawerController, DrawerCallbacks, DrawerRootView.Listener, DrawerFolderHost {
 
     private val app = launcher.app
     private val prefs = app.prefs
@@ -100,6 +105,11 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private var hidden: Set<AppKey> = emptySet()
     private var groups: List<DrawerGroup> = emptyList()
     private var overrides: Map<String, DrawerCategory> = emptyMap()
+    private var excluded: Set<String> = emptySet()
+    private var folderMeta: Map<String, DrawerFolderMeta> = emptyMap()
+    private val folderList = MutableStateFlow<List<DrawerFolder>>(emptyList())
+    override val folders: StateFlow<List<DrawerFolder>> get() = folderList
+    private var folderIconStyle = FolderIconStyle.from(launcher)
     private var chips: List<ShortcutChip> = emptyList()
     private var query = ""
     private var tabs: List<DrawerLogic.TabSpec> = emptyList()
@@ -112,9 +122,9 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private val content = FrameLayout(launcher)
     private val searchField = DrawerSearchField(launcher)
     private val tabBar = DrawerTabBar(launcher)
-    /** Folder windows use Style → Folders colours, so their cells get their own colour set. */
-    private val folderCells = DrawerCells(launcher, this)
-    private val folderWindow = DrawerFolderWindow(launcher, folderCells)
+    /** The open drawer folder (shared folder window in the overlay layer) and folder popup. */
+    private var folderWindow: FolderWindow? = null
+    private var folderPopup: PopupContainer? = null
     private var recycler: RecyclerView? = null
     private var adapter: DrawerAdapter? = null
     private var scroller: FastScrollerView? = null
@@ -178,8 +188,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private fun buildPanel() {
         cells.config = config
         cells.colors = colors
-        folderCells.config = config
-        folderCells.colors = DrawerColors.resolveFolder(launcher)
         panel.removeAllViews()
         column.removeAllViews()
         content.removeAllViews()
@@ -201,8 +209,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         if (config.searchPlacement == BarPlacement.BOTTOM) column.addView(searchField, searchLp)
 
         panel.addView(column, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        panel.addView(folderWindow, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        folderWindow.dismiss(false)
 
         refresh()
         applyInsets()
@@ -324,7 +330,8 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
             }
         }
         scope.launch {
-            combine(app.apps.apps, app.hiddenApps.hidden, groupStore.groups, groupStore.categoryOverrides, combine(app.icons.version, app.icons.overrides.version) { a, b -> a + b * 1_000_003 }) { a, h, g, o, v ->
+            val groupState = combine(groupStore.groups, groupStore.folderMeta, groupStore.categoryExcluded) { g, m, e -> Triple(g, m, e) }
+            combine(app.apps.apps, app.hiddenApps.hidden, groupState, groupStore.categoryOverrides, combine(app.icons.version, app.icons.overrides.version) { a, b -> a + b * 1_000_003 }) { a, h, g, o, v ->
                 arrayOf(a, h, g, o, v)
             }.collect { arr ->
                 @Suppress("UNCHECKED_CAST")
@@ -342,7 +349,10 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
                     // The repository sorts by the original labels; renamed apps move to their new place.
                     allApps = if (renamed) labelled.sortedWith { x, y -> collator.compare(x.label, y.label) } else labelled
                     hidden = arr[1] as Set<AppKey>
-                    groups = arr[2] as List<DrawerGroup>
+                    val (g, m, e) = arr[2] as Triple<List<DrawerGroup>, Map<String, DrawerFolderMeta>, Set<String>>
+                    groups = g
+                    folderMeta = m
+                    excluded = e
                     overrides = arr[3] as Map<String, DrawerCategory>
                 }
                 refresh()
@@ -374,30 +384,21 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         }
     }
 
-    private fun categoryName(c: DrawerCategory) = launcher.getString(
-        when (c) {
-            DrawerCategory.ENTERTAINMENT -> R.string.drawer_category_entertainment
-            DrawerCategory.FINANCE -> R.string.drawer_category_finance
-            DrawerCategory.FOOD -> R.string.drawer_category_food
-            DrawerCategory.GAMES -> R.string.drawer_category_games
-            DrawerCategory.SHOPPING -> R.string.drawer_category_shopping
-            DrawerCategory.SOCIAL -> R.string.drawer_category_social
-            DrawerCategory.TRAVEL -> R.string.drawer_category_travel
-            DrawerCategory.OTHER -> R.string.drawer_category_other
-        }
-    )
-
+    /** User folders, then category folders (when on and not removed). Empty folders are left out. */
     private fun buildFolders(visible: List<AppInfo>): List<DrawerFolder> {
         val out = ArrayList<DrawerFolder>()
         for (g in groups) {
             if (g.kind != DrawerGroup.Kind.FOLDER) continue
             val members = g.members.toHashSet()
             val apps = visible.filter { it.key.flatten() in members }
-            if (apps.isNotEmpty()) out += DrawerFolder(g.id, g.name, apps)
+            if (apps.isNotEmpty()) out += DrawerFolder(g.id, g.name, apps, icon = folderMeta[g.id]?.icon)
         }
         if (config.categoryFolders) {
-            DrawerCategories.group(visible, { it.key.flatten() }, { it.category }, overrides).forEach { (cat, apps) ->
-                out += DrawerFolder("cat:${cat.name}", categoryName(cat), apps)
+            DrawerCategories.group(visible, { it.key.flatten() }, { it.category }, overrides, excluded).forEach { (cat, apps) ->
+                val id = "cat:${cat.name}"
+                val meta = folderMeta[id]
+                if (meta?.hidden == true) return@forEach
+                out += DrawerFolder(id, meta?.name ?: DrawerFolderActions.categoryName(launcher, cat), apps, cat, meta?.icon)
             }
         }
         return out
@@ -415,6 +416,8 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         val work = visible.filter { it.isWorkProfile }
         val personal = if (config.workTab && work.isNotEmpty()) visible.filter { !it.isWorkProfile } else visible
         val userTabs = groups.filter { it.kind == DrawerGroup.Kind.TAB }
+        val allFolders = buildFolders(visible)
+        folderList.value = allFolders
         tabs = DrawerLogic.tabs(
             hasWorkApps = work.isNotEmpty(),
             workTabEnabled = config.workTab,
@@ -452,7 +455,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
                 }
                 if (headerItems.isNotEmpty()) headerItems += DrawerItem.Divider
             }
-            val folders = if (tab.kind == DrawerLogic.TabKind.APPS) buildFolders(visible).map { DrawerItem.Folder(it) } else emptyList()
+            val folders = if (tab.kind == DrawerLogic.TabKind.APPS) allFolders.map { DrawerItem.Folder(it) } else emptyList()
             val apps = tabApps.map { DrawerItem.App(it) }
             cellItems = when {
                 folders.isEmpty() -> apps
@@ -511,8 +514,14 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         indicator?.position = 0f
     }
 
+    private fun closeFolder() {
+        folderPopup?.dismiss(animate = false)
+        folderWindow?.close(animate = false)
+        folderWindow = null
+    }
+
     private fun resetPosition() {
-        folderWindow.dismiss(false)
+        closeFolder()
         if (currentTab != 0) { currentTab = 0; refresh() }
         scrollToTop()
     }
@@ -591,7 +600,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         isOpen = false
         pendingCloseAfterLaunch = false
         hideKeyboard()
-        folderWindow.dismiss(false)
+        closeFolder()
         applySystemBars(false)
         panel.animate().cancel()
         trackWallpaperZoom()
@@ -632,7 +641,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private fun applySystemBars(opening: Boolean) = SystemBars.apply(launcher)
 
     override fun onBackPressed(): Boolean {
-        if (folderWindow.isShowing) { folderWindow.dismiss(true); return true }
+        folderPopup?.let { it.dismiss(animate = true); return true }
         if (searchField.query.isNotEmpty()) { searchField.edit.setText(""); return true }
         return false
     }
@@ -641,11 +650,17 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         val next = DrawerConfig.read(prefs)
         // Theme changes (palette, mode, wallpaper, Style colours) rebuild too, not only settings.
         val fresh = DrawerColors.resolve(launcher, next.transparency)
-        if (next == config && fresh == colors && DrawerColors.resolveFolder(launcher) == folderCells.colors) {
+        // Switching category folders back on brings back any that were removed from the drawer.
+        if (next.categoryFolders && !config.categoryFolders) groupStore.showHiddenCategories()
+        val iconStyle = FolderIconStyle.from(launcher)
+        if (next == config && fresh == colors) {
             // Bar settings aren't part of DrawerConfig; restyle just the field when they change.
             if (SearchBarStyler.styleFor(prefs, SearchBarStyler.Bar.DRAWER) != lastBarStyle) styleSearchField()
+            // Folder icon appearance (Settings → Folders) only needs the cells rebound.
+            if (iconStyle != folderIconStyle) { folderIconStyle = iconStyle; refresh() }
             return
         }
+        folderIconStyle = iconStyle
         config = next
         colors = fresh
         buildPanel()
@@ -691,15 +706,25 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         return true
     }
 
+    /** Drawer folders open in the shared folder window (same window and styling as desktop folders). */
     override fun onFolderClick(folder: DrawerFolder, view: View) {
         hideKeyboard()
-        folderWindow.show(
-            folder, config.columns, folderCells.colors,
-            radiusDp = prefs[Prefs.FOLDER_RADIUS],
-            transparency = prefs[Prefs.FOLDER_TRANSPARENCY],
-            animate = animationsOn,
-        )
+        val source = DrawerFolderSource(launcher, folder.id, this)
+        folderWindow = (launcher.folders as FolderControllerImpl).openSource(source, view)
     }
+
+    override fun onFolderLongClick(folder: DrawerFolder, view: View): Boolean {
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        hideKeyboard()
+        launcher.popup.dismiss()
+        folderPopup?.dismiss(animate = false)
+        folderPopup = DrawerFolderActions.showPopup(launcher, folder, view) { folderPopup = null }
+        return true
+    }
+
+    override fun launchFromFolder(app: AppInfo, view: View) = onAppClick(app, view)
+
+    override fun dragFromFolder(app: AppInfo, view: View, rawX: Float, rawY: Float) = startDrag(app, view, view, rawX, rawY)
 
     override fun onChipClick(chip: ShortcutChip, view: View) {
         if (DrawerShortcuts.launch(launcher, chip, view)) afterLaunch()
@@ -812,7 +837,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     // Root gestures: finger-tracking close and pull to search
     // =====================================================================================
 
-    override fun isGestureEnabled() = isOpen && !folderWindow.isShowing
+    override fun isGestureEnabled() = isOpen && !launcher.folders.isOpen && folderPopup == null
 
     override fun canScrollUp(): Boolean = recycler?.canScrollVertically(-1) ?: false
 

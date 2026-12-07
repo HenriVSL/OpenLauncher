@@ -19,4 +19,11 @@
     <string name="drawer_category_social">Social</string>
     <string name="drawer_category_travel">Travel</string>
     <string name="drawer_category_other">Other</string>
+
+    <string name="drawer_folder_edit_title">Edit folder</string>
+    <string name="drawer_folder_name">Name</string>
+    <string name="drawer_folder_icon">Folder icon</string>
+    <string name="drawer_folder_icon_hint">Tap to change the icon</string>
+    <string name="drawer_folder_save">Save</string>
+    <string name="drawer_folder_cancel">Cancel</string>
 </resources>

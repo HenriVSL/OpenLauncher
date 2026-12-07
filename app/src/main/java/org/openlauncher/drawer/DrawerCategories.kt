@@ -29,19 +29,53 @@ object DrawerCategories {
 
     /**
      * Groups [items] into category folders, honouring per-item [overrides] (keyed by [keyOf]).
-     * Returns non-empty categories in enum order; items keep their incoming order.
+     * Items in [excluded] are in no category folder. Returns non-empty categories in enum order;
+     * items keep their incoming order.
      */
     fun <T> group(
         items: List<T>,
         keyOf: (T) -> String,
         categoryOf: (T) -> Int,
         overrides: Map<String, DrawerCategory> = emptyMap(),
+        excluded: Set<String> = emptySet(),
     ): List<Pair<DrawerCategory, List<T>>> {
         val buckets = DrawerCategory.entries.associateWith { ArrayList<T>() }
         for (item in items) {
-            val cat = overrides[keyOf(item)] ?: forAppCategory(categoryOf(item))
+            val key = keyOf(item)
+            if (key in excluded) continue
+            val cat = overrides[key] ?: forAppCategory(categoryOf(item))
             buckets.getValue(cat) += item
         }
         return DrawerCategory.entries.mapNotNull { c -> buckets.getValue(c).takeIf { it.isNotEmpty() }?.let { c to it } }
+    }
+
+    /** Manual category state: per-app overrides and apps kept out of every category folder. */
+    data class Manual(val overrides: Map<String, DrawerCategory>, val excluded: Set<String>)
+
+    /**
+     * Select apps on category folder [category]: [checked] apps move into it (manual override);
+     * apps that were in it and are now unchecked leave every category folder (they stay in the
+     * drawer list). [manifest] maps every app key to its declared `android:appCategory`.
+     */
+    fun applySelection(
+        category: DrawerCategory,
+        manifest: Map<String, Int>,
+        checked: Set<String>,
+        current: Manual,
+    ): Manual {
+        val overrides = current.overrides.toMutableMap()
+        val excluded = current.excluded.toMutableSet()
+        for ((key, declared) in manifest) {
+            val was = key !in current.excluded && (current.overrides[key] ?: forAppCategory(declared)) == category
+            when {
+                key in checked -> {
+                    excluded -= key
+                    // Keep the state minimal: no override where the manifest already agrees.
+                    if (forAppCategory(declared) == category) overrides -= key else overrides[key] = category
+                }
+                was -> { overrides -= key; excluded += key }
+            }
+        }
+        return Manual(overrides, excluded)
     }
 }

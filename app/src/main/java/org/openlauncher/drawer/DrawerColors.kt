@@ -37,12 +37,6 @@ data class DrawerColors(
             return from(c, state.colors(ThemeSurface.SEARCHBAR_DRAWER), c.darkSystemBarIcons(state.wallpaperLight))
         }
 
-        /** Colours for drawer folder windows (DESIGN.md: drawer folders use the folder window styling). */
-        fun resolveFolder(context: Context): DrawerColors {
-            val c = LauncherTheme.get(context).colors(ThemeSurface.FOLDER)
-            return from(c, null, !c.isDark)
-        }
-
         private fun from(c: SurfaceColors, bar: SurfaceColors?, darkBars: Boolean) = DrawerColors(
             background = c.background,
             surfaceOpaque = c.surface,

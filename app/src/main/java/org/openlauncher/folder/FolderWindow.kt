@@ -27,20 +27,14 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.openlauncher.DragPayload
 import org.openlauncher.Launcher
 import org.openlauncher.R
-import org.openlauncher.Surface
 import org.openlauncher.app
 import org.openlauncher.data.FolderMode
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.ScrollDirection
 import org.openlauncher.data.get
-import org.openlauncher.model.LayoutItem
-import org.openlauncher.popup.LongPressDrag
 import org.openlauncher.popup.PopupStyle
 import org.openlauncher.theme.LauncherTheme
 import org.openlauncher.theme.SystemBarLogic
@@ -70,13 +64,15 @@ private class GridPage(context: android.content.Context, val cols: Int, val rows
 
 /**
  * An open folder: a rounded card next to its icon (Window mode) or a full-screen panel over a
- * blurred, dimmed home (Immersive). Contents page horizontally or scroll vertically per settings.
- * Footer: editable name ("Edit Name" when unnamed) and a ⋮ menu with Select apps and Sort.
+ * blurred, dimmed backdrop (Immersive). Contents page horizontally or scroll vertically per
+ * settings. Window: footer with the editable name ("Edit Name" when unnamed) and a ⋮ menu with
+ * Select apps and Sort; Immersive: the same as a header above the contents. Desktop, dock and
+ * drawer folders all use this window; [source] supplies the contents and takes the edits.
  */
 @SuppressLint("ViewConstructor")
 class FolderWindow(
     private val launcher: Launcher,
-    folder: LayoutItem,
+    private val source: FolderSource,
     private val anchor: View?,
     private val onClosed: () -> Unit,
 ) : FrameLayout(launcher) {
@@ -85,13 +81,14 @@ class FolderWindow(
     private val prefs = app.prefs
     private val style = PopupStyle(launcher)
     private val colors = LauncherTheme.get(launcher).colors(ThemeSurface.FOLDER)
-    private val folderId = folder.id
     private val immersive = prefs[Prefs.FOLDER_MODE] == FolderMode.IMMERSIVE
     private val paged = prefs[Prefs.FOLDER_SCROLL] == ScrollDirection.HORIZONTAL
+    private val showName = prefs[Prefs.FOLDER_SHOW_NAME]
     private val card = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
     private val contentHolder = FrameLayout(launcher)
     private val dots = LinearLayout(launcher).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
     private val nameField = EditText(launcher)
+    private val backdrop = source.backdrop()
     private var job: Job? = null
     private var closing = false
     private var imeBottom = 0
@@ -104,41 +101,67 @@ class FolderWindow(
     init {
         isClickable = true
         isFocusableInTouchMode = true
-        if (immersive) setBackgroundColor(SystemBarLogic.folderScrim(colors))
-        val radius = if (immersive) style.dpf(28f) else style.dpf(prefs[Prefs.FOLDER_RADIUS].toFloat())
-        card.background = style.rounded(FolderStyle.windowColor(launcher), radius)
-        if (prefs[Prefs.FOLDER_SHADOW] && !immersive) card.elevation = style.dpf(8f)
+        if (immersive) buildImmersive() else buildWindow()
+
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            systemInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            if (immersive) padImmersive()
+            requestLayout()
+            insets
+        }
+        bindContents(source.current() ?: FolderSnapshot(null, emptyList()))
+    }
+
+    /** Floating card: contents, page dots, then the name/⋮ footer. */
+    private fun buildWindow() {
+        card.background = style.rounded(FolderStyle.windowColor(launcher), style.dpf(prefs[Prefs.FOLDER_RADIUS].toFloat()))
+        if (prefs[Prefs.FOLDER_SHADOW]) card.elevation = style.dpf(8f)
         card.clipToOutline = true
         card.isClickable = true
         card.minimumWidth = style.dp(220)
         val pad = style.dp(12)
         card.setPadding(pad, pad, pad, style.dp(4))
-
-        val footer = buildFooter()
-        if (immersive) card.addView(footer)
         card.addView(contentHolder, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
         card.addView(dots, LinearLayout.LayoutParams(MATCH_PARENT, style.dp(12)))
-        if (!immersive) card.addView(footer)
+        card.addView(buildFooter())
         addView(card, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            systemInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            requestLayout()
-            insets
-        }
-        bindContents(app.layout.folderContents(folderId), folder)
     }
 
-    private fun buildFooter(): View {
-        val row = LinearLayout(launcher).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+    /**
+     * Full-screen panel: the folder colour as a translucent scrim over the blurred backdrop, the
+     * title (and ⋮) across the top, contents centred in the space below, dots at the bottom.
+     * Taps on the empty panel close the folder, so the panel itself is not clickable.
+     */
+    private fun buildImmersive() {
+        setBackgroundColor(SystemBarLogic.folderScrim(colors))
+        val header = FrameLayout(launcher)
+        configureNameField()
+        nameField.setPadding(style.dp(48), style.dp(8), style.dp(48), style.dp(8))
+        if (showName) header.addView(nameField, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
+        header.addView(moreButton(), LayoutParams(style.dp(40), style.dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
+        card.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val middle = FrameLayout(launcher)
+        middle.addView(contentHolder, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        card.addView(middle, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        card.addView(dots, LinearLayout.LayoutParams(MATCH_PARENT, style.dp(24)))
+        addView(card, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        padImmersive()
+    }
+
+    private fun padImmersive() {
+        val m = style.dp(16)
+        card.setPadding(
+            systemInsets.left + m, systemInsets.top + m, systemInsets.right + m,
+            maxOf(systemInsets.bottom, imeBottom) + m,
+        )
+    }
+
+    private fun configureNameField() {
         nameField.apply {
             hint = launcher.getString(R.string.folder_edit_name_hint)
             ThemeViews.editText(this, colors)
-            textSize = if (immersive) 22f else 16f
+            textSize = if (immersive) 26f else 16f
             background = null
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_DONE
@@ -147,19 +170,28 @@ class FolderWindow(
                 if (actionId == EditorInfo.IME_ACTION_DONE) { saveName(); v.clearFocus(); hideKeyboard(); true } else false
             }
             setOnFocusChangeListener { _, has -> if (!has) saveName() }
-            visibility = if (prefs[Prefs.FOLDER_SHOW_NAME]) View.VISIBLE else View.INVISIBLE
         }
-        row.addView(nameField, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        val more = ImageView(launcher).apply {
-            setImageResource(R.drawable.folder_ic_more)
-            imageTintList = ColorStateList.valueOf(colors.secondaryText)
-            scaleType = ImageView.ScaleType.CENTER
-            contentDescription = launcher.getString(R.string.folder_menu)
-            background = ThemeViews.ripple(colors, style.dpf(20f))
-            setOnClickListener { showMenu(it) }
+    }
+
+    /** Window footer. With Show folder name off the name is gone and only ⋮ remains, at the end. */
+    private fun buildFooter(): View {
+        val row = LinearLayout(launcher).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
         }
-        row.addView(more, LinearLayout.LayoutParams(style.dp(40), style.dp(40)))
+        configureNameField()
+        if (showName) row.addView(nameField, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.addView(moreButton(), LinearLayout.LayoutParams(style.dp(40), style.dp(40)))
         return row
+    }
+
+    private fun moreButton() = ImageView(launcher).apply {
+        setImageResource(R.drawable.folder_ic_more)
+        imageTintList = ColorStateList.valueOf(colors.secondaryText)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = launcher.getString(R.string.folder_menu)
+        background = ThemeViews.ripple(colors, style.dpf(20f))
+        setOnClickListener { showMenu(it) }
     }
 
     private fun showMenu(v: View) {
@@ -168,8 +200,8 @@ class FolderWindow(
         menu.menu.add(0, 2, 1, R.string.folder_sort)
         menu.setOnMenuItemClickListener {
             when (it.itemId) {
-                1 -> FolderActions.selectApps(launcher, folderId)
-                2 -> FolderActions.sortAlphabetically(launcher, folderId)
+                1 -> source.selectApps()
+                2 -> source.sort()
             }
             true
         }
@@ -177,9 +209,8 @@ class FolderWindow(
     }
 
     private fun saveName() {
-        val folder = app.layout.get(folderId) ?: return
-        val name = nameField.text?.toString()?.trim().orEmpty().ifEmpty { null }
-        if (name != folder.title && !(name == null && folder.title == "")) app.layout.update(folder.copy(title = name))
+        if (!showName) return
+        source.rename(nameField.text?.toString()?.trim().orEmpty().ifEmpty { null })
     }
 
     private fun hideKeyboard() {
@@ -195,12 +226,23 @@ class FolderWindow(
         return w to h
     }
 
-    private fun bindContents(items: List<LayoutItem>, folder: LayoutItem) {
-        if (!nameField.hasFocus()) nameField.setText(folder.title.orEmpty())
+    private fun bindContents(snapshot: FolderSnapshot) {
+        if (!nameField.hasFocus()) nameField.setText(snapshot.name.orEmpty())
+        val items = snapshot.entries
         val (cellW, cellH) = cellSize()
         val metrics = resources.displayMetrics
-        val maxCols = ((metrics.widthPixels - style.dp(48)) / cellW).coerceIn(1, if (immersive) 5 else 4)
-        val maxRows = ((metrics.heightPixels * (if (immersive) 0.6f else 0.45f)) / cellH).toInt().coerceIn(1, if (immersive) 6 else 4)
+        val maxCols: Int
+        val maxRows: Int
+        if (immersive) {
+            // What the insets, panel margins, header and dots leave of the screen.
+            val w = (width.takeIf { it > 0 } ?: metrics.widthPixels) - systemInsets.left - systemInsets.right - style.dp(32)
+            val h = (height.takeIf { it > 0 } ?: metrics.heightPixels) - systemInsets.top - systemInsets.bottom - style.dp(32 + 64 + 24)
+            maxCols = (w / cellW).coerceIn(1, 6)
+            maxRows = (h / cellH).coerceIn(1, 8)
+        } else {
+            maxCols = ((metrics.widthPixels - style.dp(48)) / cellW).coerceIn(1, 4)
+            maxRows = ((metrics.heightPixels * 0.45f) / cellH).toInt().coerceIn(1, 4)
+        }
         val grid = FolderMath.grid(
             items.size, prefs[Prefs.FOLDER_GRID_COLUMNS], prefs[Prefs.FOLDER_GRID_ROWS], maxCols, maxRows, paged,
         )
@@ -232,7 +274,11 @@ class FolderWindow(
             val scroll = ScrollView(launcher).apply { isVerticalScrollBarEnabled = false; addView(page) }
             contentHolder.addView(scroll, LayoutParams(grid.columns * cellW, grid.visibleRows * cellH))
         }
-        dots.visibility = if (dots.childCount > 0) View.VISIBLE else View.GONE
+        dots.visibility = when {
+            dots.childCount > 0 -> View.VISIBLE
+            immersive -> View.INVISIBLE // keeps the contents centred at the same height
+            else -> View.GONE
+        }
     }
 
     private fun buildDots(n: Int) {
@@ -249,7 +295,7 @@ class FolderWindow(
     }
 
     private inner class PageAdapter(
-        private val pages: List<List<LayoutItem>>, private val cols: Int, private val rows: Int,
+        private val pages: List<List<Any>>, private val cols: Int, private val rows: Int,
         private val cellW: Int, private val cellH: Int,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -267,27 +313,13 @@ class FolderWindow(
         override fun getItemCount() = pages.size
     }
 
-    private fun cell(item: LayoutItem): View {
+    private fun cell(entry: Any): View {
         val v = IconView(launcher)
         v.useSurfaceStyle(textColor)
         v.iconScalePercent = iconScale
-        v.showLabel = showLabels && item.title != ""
+        v.showLabel = showLabels
         v.setPadding(0, style.dp(8), 0, 0)
-        v.bind(app.icons.getForItem(item), FolderActions.labelOf(launcher, item))
-        v.tag = item
-        org.openlauncher.notifications.BadgeBinder.bind(v, item)
-        v.setOnTouchListener(LongPressDrag(
-            onClick = { view ->
-                FolderActions.launchItem(launcher, item, view)
-                launcher.folders.close(animate = false)
-            },
-            onLongPress = { view -> launcher.popup.showForItem(item, view, Surface.FOLDER) },
-            onDragStart = { view, x, y ->
-                launcher.popup.dismiss()
-                launcher.drag.startDrag(DragPayload.Existing(item), view, x, y, Surface.FOLDER)
-                launcher.folders.close(animate = false)
-            },
-        ))
+        source.bindCell(v, entry, this)
         return v
     }
 
@@ -298,20 +330,19 @@ class FolderWindow(
         ViewCompat.requestApplyInsets(this)
         // Immersive: blur what's behind (API 31+); older devices just get the dim scrim.
         if (immersive && Build.VERSION.SDK_INT >= 31) {
-            launcher.homeLayer.setRenderEffect(RenderEffect.createBlurEffect(style.dpf(24f), style.dpf(24f), Shader.TileMode.CLAMP))
+            val blur = RenderEffect.createBlurEffect(style.dpf(24f), style.dpf(24f), Shader.TileMode.CLAMP)
+            backdrop.forEach { it.setRenderEffect(blur) }
         }
         job = CoroutineScope(Dispatchers.Main).launch {
-            app.layout.items
-                .map { list -> list.firstOrNull { it.id == folderId } to list.filter { it.container == folderId }.sortedBy { it.cellX } }
-                .distinctUntilChanged()
-                .collect { (folder, contents) ->
-                    if (folder == null || contents.isEmpty()) launcher.folders.close(animate = false)
-                    else bindContents(contents, folder)
-                }
+            source.updates.collect { snap ->
+                if (snap == null || snap.entries.isEmpty()) close(animate = false) else bindContents(snap)
+            }
         }
         if (immersive) SystemBars.apply(launcher)
         if (!PopupStyle.animationsOff(launcher)) {
-            card.alpha = 0f; card.scaleX = 0.85f; card.scaleY = 0.85f
+            card.alpha = 0f
+            val from = if (immersive) 0.95f else 0.85f
+            card.scaleX = from; card.scaleY = from
             card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
             if (immersive) { alpha = 0f; animate().alpha(1f).setDuration(180).start() }
         }
@@ -319,10 +350,10 @@ class FolderWindow(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        positionCard()
+        if (!immersive) positionCard()
     }
 
-    /** Window: centred on the folder icon, kept on screen. Immersive: centred. Lifted above the IME. */
+    /** Window: centred on the folder icon, kept on screen and above the IME. */
     private fun positionCard() {
         val w = card.measuredWidth; val h = card.measuredHeight
         if (w == 0 || width == 0) return
@@ -333,7 +364,7 @@ class FolderWindow(
         val bottomLimit = height - maxOf(systemInsets.bottom, imeBottom) - margin
         var l: Int; var t: Int
         val a = anchor
-        if (!immersive && a != null && a.isAttachedToWindow) {
+        if (a != null && a.isAttachedToWindow) {
             val r = PopupStyle.rectIn(a, this)
             l = r.centerX() - w / 2
             t = r.centerY() - h / 2
@@ -350,7 +381,7 @@ class FolderWindow(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (nameField.hasFocus()) { nameField.clearFocus(); hideKeyboard() } else launcher.folders.close(true)
+            if (nameField.hasFocus()) { nameField.clearFocus(); hideKeyboard() } else close(true)
         }
         return true
     }
@@ -363,7 +394,7 @@ class FolderWindow(
         job?.cancel()
         onClosed()
         if (immersive) SystemBars.apply(launcher)
-        if (Build.VERSION.SDK_INT >= 31 && immersive) launcher.homeLayer.setRenderEffect(null)
+        if (Build.VERSION.SDK_INT >= 31 && immersive) backdrop.forEach { it.setRenderEffect(null) }
         val remove = { (parent as? ViewGroup)?.removeView(this) }
         if (animate && !PopupStyle.animationsOff(launcher)) {
             card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(140).withEndAction { remove() }.start()
