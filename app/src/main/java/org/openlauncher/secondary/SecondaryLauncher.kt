@@ -173,7 +173,9 @@ class SecondaryLauncher : AppCompatActivity() {
     private fun launch(info: AppInfo, source: View) {
         val la = getSystemService(LauncherApps::class.java)
         val opts = AppActions.launchOptions(this, source) ?: ActivityOptions.makeBasic()
-        display?.let { opts.setLaunchDisplayId(it.displayId) }
+        val displayId = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId
+        else @Suppress("DEPRECATION") windowManager.defaultDisplay?.displayId
+        displayId?.let { opts.setLaunchDisplayId(it) }
         try {
             la.startMainActivity(info.key.component, info.user, null, opts.toBundle())
             app.usage.recordLaunch(info.key)

@@ -9,7 +9,6 @@
     <string name="drawer_tab_work">Work</string>
     <string name="drawer_fast_scroller">Fast scroll</string>
     <string name="drawer_page_indicator">Page %1$d of %2$d</string>
-    <string name="drawer_folder_empty">No apps</string>
 
     <string name="drawer_category_entertainment">Entertainment</string>
     <string name="drawer_category_finance">Finance</string>

@@ -37,12 +37,6 @@
     <string name="popup_widget_hint">Long-press a widget to place it</string>
 
     <!-- Widget colour stub -->
-    <string name="popup_color_default">Default</string>
-    <string name="popup_color_white">White</string>
-    <string name="popup_color_black">Black</string>
-    <string name="popup_color_dark">Translucent dark</string>
-    <string name="popup_color_light">Translucent light</string>
-    <string name="popup_color_transparent">Transparent</string>
 
     <!-- Edit shortcut dialog -->
     <string name="popup_edit_title">Edit shortcut</string>
@@ -60,7 +54,6 @@
     <string name="popup_group_name">Group name</string>
     <string name="popup_group_tab">tab</string>
     <string name="popup_group_folder">folder</string>
-    <string name="popup_edit_new_group">New group</string>
     <string name="popup_save">Save</string>
     <string name="popup_cancel">Cancel</string>
 

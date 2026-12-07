@@ -8,7 +8,6 @@
     <string name="folder_done">Done</string>
     <string name="folder_cancel">Cancel</string>
     <string name="folder_unnamed">Folder</string>
-    <string name="folder_page">Page %1$d of %2$d</string>
     <!-- Default names from android:appCategory when both apps declare the same one. -->
     <string name="folder_cat_game">Games</string>
     <string name="folder_cat_audio">Music</string>
