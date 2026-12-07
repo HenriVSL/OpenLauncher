@@ -538,6 +538,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
         panel.animate().cancel()
         resetPanelTransforms()
+        trackWallpaperZoom()
         if (animate && animationsOn) {
             val h = (container.height.takeIf { it > 0 } ?: launcher.resources.displayMetrics.heightPixels).toFloat()
             when (config.transition) {
@@ -557,6 +558,23 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         }
 
         if (config.showKeyboard && config.searchPlacement != BarPlacement.NONE) showKeyboard()
+        reportWallpaperZoom()
+    }
+
+    /** How far the drawer covers home (0..1), read from the panel's current slide and fade. */
+    private fun coverFraction(): Float {
+        if (root.visibility != View.VISIBLE) return 0f
+        val h = panel.height.toFloat()
+        val slide = if (h > 0f) (1f - panel.translationY / h).coerceIn(0f, 1f) else if (isOpen) 1f else 0f
+        return minOf(slide, panel.alpha.coerceIn(0f, 1f))
+    }
+
+    /** Home zooms the wallpaper out as the drawer comes in (Home → Wallpaper zoom effects). */
+    private fun reportWallpaperZoom() = launcher.home.setWallpaperZoom(coverFraction())
+
+    /** Every panel animation (open, close, snap back) reports its progress frame by frame. */
+    private fun trackWallpaperZoom() {
+        panel.animate().setUpdateListener { reportWallpaperZoom() }
     }
 
     override fun close(animate: Boolean) = closeInternal(animate, slideFromCurrent = false)
@@ -573,6 +591,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         folderWindow.dismiss(false)
         applySystemBars(false)
         panel.animate().cancel()
+        trackWallpaperZoom()
         if (!animate || !animationsOn) { finishClose(); return }
         val h = panel.height.toFloat().takeIf { it > 0f } ?: launcher.resources.displayMetrics.heightPixels.toFloat()
         val anim = panel.animate().withEndAction { finishClose() }
@@ -591,6 +610,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     private fun finishClose() {
         root.visibility = View.GONE
+        reportWallpaperZoom()
         resetPanelTransforms()
         content.translationY = 0f
         if (searchField.query.isNotEmpty()) searchField.edit.setText("")
@@ -819,6 +839,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     override fun onCloseDrag(distance: Float) {
         panel.translationY = distance
+        reportWallpaperZoom()
     }
 
     override fun onCloseDragEnd(distance: Float, velocityY: Float) {
@@ -826,6 +847,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         if (DrawerLogic.shouldClose(distance, h, velocityY, flingVelocity)) {
             closeInternal(animate = true, slideFromCurrent = true, velocity = velocityY)
         } else {
+            trackWallpaperZoom()
             panel.animate().translationY(0f).setDuration(if (animationsOn) 200 else 0).setInterpolator(DecelerateInterpolator()).start()
         }
     }

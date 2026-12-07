@@ -77,11 +77,13 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
     private val wallpaperZoom = WallpaperZoom(home)
 
     /**
-     * Wallpaper zoom for surfaces that track a gesture (e.g. the drawer while it is dragged
-     * open): 0 = none, 1 = fully zoomed out. Combined with home's own sources (edit mode, app
-     * launch, drawer open); does nothing when Wallpaper zoom effects is off.
+     * Wallpaper zoom for surfaces that animate in front of home (the drawer reports its open and
+     * close progress): 0 = none, 1 = fully zoomed out. Combined with home's own sources (edit
+     * mode, app launch); does nothing when Wallpaper zoom effects is off.
      */
-    fun setWallpaperZoom(progress: Float) = wallpaperZoom.set(ZOOM_EXTERNAL, progress, animate = false)
+    override fun setWallpaperZoom(progress: Float) = wallpaperZoom.set(ZOOM_EXTERNAL, progress, animate = false)
+
+    override val undoAnchor: View get() = home.undoAnchor
 
     private fun onHomeResumed() {
         // Back from an app: zoom the wallpaper back in.
@@ -131,11 +133,6 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             }
             override fun onViewDetachedFromWindow(v: View) {}
         })
-        // The drawer has no hook into home; follow its open state for the wallpaper zoom.
-        home.viewTreeObserver.addOnPreDrawListener {
-            wallpaperZoom.set(ZOOM_DRAWER, if (launcher.drawer.isOpen) 1f else 0f)
-            true
-        }
 
         applyConfig()
         home.workspace.snapToPage(defaultPage, false)
@@ -295,7 +292,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
 
     private val defaultPage: Int get() = prefs[Prefs.HOME_DEFAULT_PAGE].coerceIn(0, maxOf(home.workspace.pageCount - 1, 0))
 
-    override val currentPage: Int get() = home.workspace.currentPage.coerceAtMost(maxOf(pageCount - 1, 0))
+    // While the workspace settles, the page it is heading to (Home button, feed swipe, placement).
+    override val currentPage: Int get() = home.workspace.targetPage.coerceAtMost(maxOf(pageCount - 1, 0))
     override val pageCount: Int get() = home.workspace.pageCount
 
     override fun isOnDefaultPage() = currentPage == defaultPage
@@ -672,7 +670,6 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
     }
 
     private companion object {
-        const val ZOOM_DRAWER = "drawer"
         const val ZOOM_EDIT = "edit"
         const val ZOOM_LAUNCH = "launch"
         const val ZOOM_EXTERNAL = "external"

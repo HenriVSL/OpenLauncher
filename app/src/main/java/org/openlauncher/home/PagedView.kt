@@ -74,6 +74,19 @@ open class PagedView(context: Context) : ViewGroup(context) {
 
     val isScrolling: Boolean get() = isBeingDragged || settle?.isRunning == true
 
+    /** Page the running settle animation is heading to (unwrapped). */
+    private var settleTarget = 0
+
+    /**
+     * The page being shown or settled to: while a settle animation runs this is its destination,
+     * not the page nearest the transient scroll position. A swipe made during the settle (for
+     * example a second right swipe towards the feed on the way to page 0) is judged against it.
+     */
+    val targetPage: Int
+        get() = if (settle?.isRunning != true) currentPage
+        else if (wrapEnabled) PageMath.wrap(settleTarget, childCount)
+        else settleTarget.coerceIn(0, maxOf(childCount - 1, 0))
+
     init {
         isChildrenDrawingOrderEnabled = true
         clipChildren = false
@@ -173,6 +186,7 @@ open class PagedView(context: Context) : ViewGroup(context) {
             while (from - target > n / 2f) from -= n
         }
         val dist = abs(target - from)
+        settleTarget = target
         settle = ValueAnimator.ofFloat(from, target.toFloat()).apply {
             duration = (220 + 180 * dist).toLong().coerceAtMost(520)
             interpolator = DecelerateInterpolator(1.6f)
@@ -204,8 +218,9 @@ open class PagedView(context: Context) : ViewGroup(context) {
                 trackVelocity(ev)
                 // Catch a settling page so a quick second swipe continues smoothly.
                 if (settle?.isRunning == true && effect != PageTransition.NONE) {
+                    val heading = targetPage
                     settle?.cancel()
-                    beginDrag()
+                    beginDrag(heading)
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -255,9 +270,9 @@ open class PagedView(context: Context) : ViewGroup(context) {
         vt.addMovement(ev)
     }
 
-    private fun beginDrag() {
+    private fun beginDrag(startPage: Int = currentPage) {
         isBeingDragged = true
-        dragStartPage = currentPage
+        dragStartPage = startPage
         parent?.requestDisallowInterceptTouchEvent(false)
         onDragStarted()
     }
@@ -295,7 +310,10 @@ open class PagedView(context: Context) : ViewGroup(context) {
             if (abs(dx) > 48 * dp || abs(vx) > minFling) listener?.onEdgeSwipe(dir > 0)
             dir = 0
         }
-        val target = if (effect == PageTransition.NONE && pageScale == 1f) dragStartPage + dir
+        // Cancelled (someone else took the gesture, e.g. the feed) or a tap that caught a settling
+        // page: carry on to the page the drag started from instead of the nearest one.
+        val target = if (cancelled || (dir == 0 && abs(dx) <= touchSlop)) dragStartPage
+        else if (effect == PageTransition.NONE && pageScale == 1f) dragStartPage + dir
         else PageMath.settlePage(scrollPos, dir, childCount, wrapEnabled).let {
             // A fling never skips more than one page from where the drag started.
             if (wrapEnabled) it else it.coerceIn(dragStartPage - 1, dragStartPage + 1)

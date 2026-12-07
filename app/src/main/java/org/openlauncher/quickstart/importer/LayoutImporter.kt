@@ -18,6 +18,7 @@ import org.openlauncher.settings.backup.BackupItem
 import org.openlauncher.settings.backup.BackupManager
 import org.openlauncher.settings.backup.BackupMapper
 import org.openlauncher.settings.backup.ImportPlan
+import org.openlauncher.settings.backup.LayoutSerializer
 import java.io.File
 import java.util.UUID
 
@@ -54,7 +55,8 @@ class LayoutImporter(context: Context) {
             manager.mainSerial(), manager.workSerial(), firstId(),
         )
         is ParsedSource.OpenLauncherLayout -> {
-            val (plan, stats) = PlanRescaler.rescale(manager.planPortableLayout(source.json), target)
+            val declared = LayoutSerializer.portableGrid(source.json)?.let { (c, r) -> GridSize(c, r) }
+            val (plan, stats) = PlanRescaler.rescale(manager.planPortableLayout(source.json), target, declared)
             ImportResult(plan, stats)
         }
         is ParsedSource.Failure -> null

@@ -67,6 +67,16 @@ interface HomeController {
      * when the layout is locked. Used by Pin-item requests and auto-add of new apps.
      */
     fun findPlacement(spanX: Int, spanY: Int): LayoutItem?
+    /**
+     * Zero-height view at the top of whatever covers the bottom of home (dock, search bar, page
+     * indicator, or the widget sheet in edit mode). Undo bars anchor to it so they never cover them.
+     */
+    val undoAnchor: View? get() = null
+    /**
+     * Wallpaper zoom driven by a surface that tracks a gesture or animation (the drawer while it
+     * opens and closes): 0 = none, 1 = fully zoomed out. No-op when Wallpaper zoom effects is off.
+     */
+    fun setWallpaperZoom(progress: Float) {}
 }
 
 interface DrawerController {

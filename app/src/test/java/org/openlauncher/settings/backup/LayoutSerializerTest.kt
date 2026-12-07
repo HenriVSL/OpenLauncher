@@ -81,4 +81,12 @@ class LayoutSerializerTest {
     @Test(expected = BackupFormatException::class) fun fullRejectsPortable() {
         LayoutSerializer.fromFullJson(LayoutSerializer.toPortableJson(items, main))
     }
+
+    @Test fun portableLayoutRecordsTheDesktopGrid() {
+        val json = LayoutSerializer.toPortableJson(items, main, columns = 5, rows = 6)
+        assertEquals(5 to 6, LayoutSerializer.portableGrid(json))
+        assertEquals(LayoutSerializer.fromPortableJson(LayoutSerializer.toPortableJson(items, main)), LayoutSerializer.fromPortableJson(json))
+        assertNull(LayoutSerializer.portableGrid(LayoutSerializer.toPortableJson(items, main)))
+        assertNull(LayoutSerializer.portableGrid("not json"))
+    }
 }

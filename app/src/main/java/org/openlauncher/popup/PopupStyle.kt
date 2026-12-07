@@ -84,6 +84,8 @@ object UndoBar {
         val bar = com.google.android.material.snackbar.Snackbar.make(
             launcher.root, org.openlauncher.R.string.popup_item_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG,
         )
+        // Above the dock and search bar (or the widget sheet in edit mode), never over them.
+        launcher.home.undoAnchor?.takeIf { it.isAttachedToWindow }?.let { bar.setAnchorView(it) }
         bar.setAction(org.openlauncher.R.string.popup_undo) { restore(launcher, snapshot) }
         bar.addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {
             override fun onDismissed(transientBottomBar: com.google.android.material.snackbar.Snackbar?, event: Int) {

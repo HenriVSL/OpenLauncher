@@ -64,15 +64,30 @@ object LayoutSerializer {
 
     // ---- portable ----
 
-    fun toPortableJson(items: List<BackupItem>, mainSerial: Long): String {
+    /**
+     * [columns]/[rows] record the desktop grid the layout was made on, so an import can offer it
+     * instead of guessing it from where the items happen to sit (0 = not recorded).
+     */
+    fun toPortableJson(items: List<BackupItem>, mainSerial: Long, columns: Int = 0, rows: Int = 0): String {
         val kept = portableSubset(items)
         val encoded = kept.map { item ->
             encode(item, full = false).apply {
                 if (item.userSerial != null && item.userSerial != mainSerial) put("profile", "work")
             }
         }
-        return Json.stringify(linkedMapOf("format" to PORTABLE_FORMAT, "version" to VERSION, "items" to encoded))
+        val root = linkedMapOf<String, Any?>("format" to PORTABLE_FORMAT, "version" to VERSION)
+        if (columns > 0 && rows > 0) root["grid"] = linkedMapOf("columns" to columns, "rows" to rows)
+        root["items"] = encoded
+        return Json.stringify(root)
     }
+
+    /** Desktop grid (columns to rows) recorded in a portable layout, or null for older files. */
+    fun portableGrid(json: String): Pair<Int, Int>? = runCatching {
+        val grid = (Json.parse(json) as? Map<*, *>)?.get("grid") as? Map<*, *> ?: return null
+        val c = (grid["columns"] as? Number)?.toInt() ?: return null
+        val r = (grid["rows"] as? Number)?.toInt() ?: return null
+        if (c > 0 && r > 0) c to r else null
+    }.getOrNull()
 
     fun fromPortableJson(json: String): List<PortableItem> {
         val root = parseRoot(json, PORTABLE_FORMAT)

@@ -11,7 +11,13 @@ import org.openlauncher.settings.backup.ImportPlan
  */
 object PlanRescaler {
 
-    fun rescale(plan: ImportPlan, target: TargetLayout): Pair<ImportPlan, ImportStats> {
+    /**
+     * [declared] is the grid recorded in the file. Older files have none: the grid is then inferred
+     * from item positions, which only says how far the items reach (a 6 × 5 layout whose items
+     * stop at row 5 looks like 5 × 5), so an inferred grid is reported only where it is larger
+     * than this device's and never smaller.
+     */
+    fun rescale(plan: ImportPlan, target: TargetLayout, declared: GridSize? = null): Pair<ImportPlan, ImportStats> {
         val items = plan.items
         val desktop = items.filter { it.container == Container.DESKTOP }
         val dock = items.filter { it.container == Container.DOCK }.sortedWith(compareBy({ it.screen }, { it.cellX }))
@@ -28,7 +34,9 @@ object PlanRescaler {
         }
 
         val boxes = desktop.mapIndexed { i, it -> GridRescaler.Box(i, it.cellX, it.cellY, it.spanX, it.spanY) }
-        val source = GridRescaler.extentOf(boxes, null)
+        val source = GridRescaler.extentOf(boxes, declared)
+        val reported = declared ?: source.takeIf { it.columns > target.grid.columns || it.rows > target.grid.rows }
+            ?.let { GridSize(maxOf(it.columns, target.grid.columns), maxOf(it.rows, target.grid.rows)) }
         val pageKeys = desktop.map { it.screen }.distinct().sorted()
         val pages = pageKeys.map { p -> boxes.filter { desktop[it.key].screen == p } }
         val extra = dockOverflow.indices.map { GridRescaler.Box(desktop.size + it, 0, 0) }
@@ -58,7 +66,7 @@ object PlanRescaler {
             notInstalled = plan.skipped,
             moved = laid.moved,
             dockOverflow = dockOverflow.size,
-            sourceGrid = source,
+            sourceGrid = reported,
             targetGrid = target.grid,
         )
         return ImportPlan(out, plan.skipped) to stats

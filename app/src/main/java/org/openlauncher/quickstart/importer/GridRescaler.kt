@@ -5,7 +5,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class GridSize(val columns: Int, val rows: Int) {
-    override fun toString() = "$columns × $rows"
+    /** Rows × columns, as Home screen → Desktop grid shows it. */
+    override fun toString() = "$rows × $columns"
 }
 
 /**

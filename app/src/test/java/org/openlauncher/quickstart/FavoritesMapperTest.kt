@@ -187,4 +187,33 @@ class FavoritesMapperTest {
         assertFalse(out.items.any { it.container == Container.DESKTOP && it.cellX > 4 })
         assertNotNull(stats.sourceGrid)
     }
+
+    /** A 6 × 5 (rows × columns) OpenLauncher export whose items stop at column 4 and row 5. */
+    private val sparseExport = ImportPlan(
+        listOf(
+            BackupItem(1, ItemType.APP, Container.DESKTOP, cellX = 0, cellY = 0, component = "a/.A", userSerial = 0),
+            BackupItem(2, ItemType.APP, Container.DESKTOP, cellX = 3, cellY = 4, component = "b/.B", userSerial = 0),
+        ),
+        skipped = 0,
+    )
+
+    @Test fun planRescalerReportsTheGridRecordedInTheFile() {
+        // Imported on a 5 × 5 device: Quick start offers the file's 6 × 5 grid, not the items' extent.
+        val (_, stats) = PlanRescaler.rescale(sparseExport, TargetLayout(GridSize(5, 5), 5, 1), declared = GridSize(5, 6))
+        assertEquals(GridSize(5, 6), stats.sourceGrid)
+        assertEquals("6 × 5", stats.sourceGrid.toString()) // rows × columns, as the Desktop grid setting
+        // Imported with that grid, every item keeps its cell.
+        val (same, _) = PlanRescaler.rescale(sparseExport, TargetLayout(GridSize(5, 6), 5, 1), declared = GridSize(5, 6))
+        assertEquals(listOf(0 to 0, 3 to 4), same.items.map { it.cellX to it.cellY })
+    }
+
+    @Test fun planRescalerNeverOffersAnInferredGridSmallerThanThisOne() {
+        // Old export without a recorded grid: items reaching 4 × 5 do not mean the grid was 4 × 5.
+        val (_, stats) = PlanRescaler.rescale(sparseExport, target)
+        assertNull(stats.sourceGrid)
+        assertFalse(stats.rescaled)
+        // Wider than this device in one direction only: offered, but never with fewer rows.
+        val wide = ImportPlan(listOf(BackupItem(1, ItemType.APP, Container.DESKTOP, cellX = 6, cellY = 1, component = "a/.A", userSerial = 0)), 0)
+        assertEquals(GridSize(7, 6), PlanRescaler.rescale(wide, target).second.sourceGrid)
+    }
 }

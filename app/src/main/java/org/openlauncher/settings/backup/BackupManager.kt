@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import org.openlauncher.BuildConfig
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
+import org.openlauncher.data.get
 import org.openlauncher.data.UsageStore
 import org.openlauncher.actions.ActionLabels
 import org.openlauncher.drawer.DrawerGroupStore
@@ -97,7 +98,9 @@ class BackupManager(context: Context) {
     // ---- portable ----
 
     fun exportSettingsJson(): String = SettingsSerializer.toJson(settingsMap(), files = extraFilesMap())
-    fun exportLayoutJson(): String = LayoutSerializer.toPortableJson(currentItems(), mainSerial())
+    fun exportLayoutJson(): String = LayoutSerializer.toPortableJson(
+        currentItems(), mainSerial(), app.prefs[Prefs.HOME_COLUMNS], app.prefs[Prefs.HOME_ROWS],
+    )
 
     /**
      * Matches a portable layout to installed apps. Activities renamed between versions or devices
