@@ -57,7 +57,9 @@ object LayoutThumbnails {
     private fun labelled(ctx: Context, thumb: View, label: String) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, 0, ctx.dp(12), 0)
-        addView(thumb)
+        // WRAP_CONTENT, not the vertical default MATCH_PARENT: that squeezed each thumbnail to the
+        // width of its label and clipped the icons beyond it.
+        addView(thumb, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(TextView(ctx).apply {
             text = label
             appearance(com.google.android.material.R.attr.textAppearanceLabelMedium)
