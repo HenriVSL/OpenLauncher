@@ -20,6 +20,7 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import org.openlauncher.Launcher
 import org.openlauncher.R
+import org.openlauncher.theme.ThemeActivities
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
@@ -98,7 +99,9 @@ class PinItemActivity : AppCompatActivity(), ResultStarter {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The dialog theme has no dynamic colours of its own; the engine then adds Style → Palette/Mode.
         DynamicColors.applyToActivityIfAvailable(this)
+        ThemeActivities.attach(this, windowBackground = false)
         super.onCreate(savedInstanceState)
         val req = runCatching { getSystemService(LauncherApps::class.java).getPinItemRequest(intent) }.getOrNull()
         if (req == null || !req.isValid) {

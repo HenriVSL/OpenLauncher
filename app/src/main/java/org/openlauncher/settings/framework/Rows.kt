@@ -27,7 +27,6 @@ import org.openlauncher.data.get
 import org.openlauncher.data.set
 import org.openlauncher.settings.ColorMath
 import org.openlauncher.settings.SettingsExtraPrefs
-import org.openlauncher.settings.ThemeModeResolver
 import kotlin.math.roundToInt
 
 /**
@@ -383,7 +382,7 @@ class ColorRow(
 
 /** Minutes-after-midnight with a time picker. */
 class TimeRow(private val pref: IntPref, title: Int) : TextRow(title) {
-    override fun summary(): CharSequence = ThemeModeResolver.formatMinutes(prefs[pref])
+    override fun summary(): CharSequence = org.openlauncher.theme.ThemeModeLogic.formatMinutes(prefs[pref])
     override fun onClick() {
         val m = prefs[pref]
         val picker = MaterialTimePicker.Builder()

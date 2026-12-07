@@ -14,8 +14,9 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import androidx.core.content.ContextCompat
-import com.google.android.material.color.MaterialColors
 import org.openlauncher.R
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeSurface
 import org.openlauncher.app
 import org.openlauncher.model.AppKey
 import java.text.Collator
@@ -133,12 +134,13 @@ class WidgetCatalog(private val context: Context) {
         fun builtInIcon(context: Context, iconRes: Int, sizePx: Int): Drawable {
             val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            val bg = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF3F6FD8.toInt())
+            val home = LauncherTheme.get(context).colors(ThemeSurface.HOME)
+            val bg = home.accent
             c.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg })
             ContextCompat.getDrawable(context, iconRes)?.mutate()?.let { glyph ->
                 val inset = sizePx / 4
                 glyph.setBounds(inset, inset, sizePx - inset, sizePx - inset)
-                glyph.setTint(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF.toInt()))
+                glyph.setTint(home.onAccent)
                 glyph.draw(c)
             }
             return BitmapDrawable(context.resources, bmp)

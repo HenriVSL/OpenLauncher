@@ -9,6 +9,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.openlauncher.R
+import org.openlauncher.theme.SurfaceColors
 
 /** Edit mode controls above the page card: Wallpapers, the default-page house, Settings. */
 class EditModeBar(context: Context) : LinearLayout(context) {
@@ -36,6 +37,20 @@ class EditModeBar(context: Context) : LinearLayout(context) {
     fun setDefault(isDefault: Boolean) {
         house.setImageResource(if (isDefault) R.drawable.home_ic_home else R.drawable.home_ic_home_outline)
         house.isSelected = isDefault
+    }
+
+    /** Style → Home screen colours: pills in the Home surface, labels and glyphs in its text colour. */
+    fun applyColors(c: SurfaceColors) {
+        val glyphs = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()), intArrayOf(c.accent, c.text),
+        )
+        for (b in listOf(wallpapers, settings)) {
+            (b.background as? GradientDrawable)?.setColor(c.background)
+            b.setTextColor(c.text)
+            b.compoundDrawablesRelative.filterNotNull().forEach { it.setTintList(glyphs) }
+        }
+        (house.background as? GradientDrawable)?.setColor(c.background)
+        house.imageTintList = glyphs
     }
 
     private fun pill() = GradientDrawable().apply {

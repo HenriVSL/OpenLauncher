@@ -106,29 +106,27 @@ class DrawerSearchField(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Drawer colours, overridden by Style → Drawer search bar where the user picked colours, plus
-     * the bar's radius and logo. [style] null = drawer palette only.
+     * Engine colours from Style → Drawer search bar (custom colours already applied, see
+     * [DrawerColors]), plus the bar's radius and logo from Settings → Search bars. [style] null =
+     * default radius and logo.
      */
     fun applyColors(c: DrawerColors, style: org.openlauncher.search.SearchBarStyler.BarStyle? = null) {
-        val field = style?.let { it.withAlpha(it.surfaceColor ?: c.field) } ?: c.field
         val radius = (style?.radiusDp ?: 24) * dp
-        background = GradientDrawable().apply { setColor(field); cornerRadius = radius }
-        val text = style?.textColor ?: c.text
-        val secondary = style?.textColor?.let { ColorUtils.setAlphaComponent(it, 0xB3) } ?: c.textSecondary
-        val accent = style?.accentColor ?: c.accent
-        edit.setTextColor(text)
-        edit.setHintTextColor(secondary)
-        val tint = ColorStateList.valueOf(secondary)
-        glyphColor = secondary
+        background = GradientDrawable().apply { setColor(c.searchField); cornerRadius = radius }
+        edit.setTextColor(c.fieldText)
+        edit.setHintTextColor(c.fieldTextSecondary)
+        edit.highlightColor = ColorUtils.setAlphaComponent(c.fieldAccent, 0x66)
+        val tint = ColorStateList.valueOf(c.fieldTextSecondary)
+        glyphColor = c.fieldTextSecondary
         rightIconIsGlyph = rightIconIsGlyph
         when (style?.logo) {
             org.openlauncher.settings.SearchBarLogo.NONE -> icon.visibility = GONE
-            org.openlauncher.settings.SearchBarLogo.COLOR -> { icon.visibility = VISIBLE; icon.imageTintList = ColorStateList.valueOf(accent) }
+            org.openlauncher.settings.SearchBarLogo.COLOR -> { icon.visibility = VISIBLE; icon.imageTintList = ColorStateList.valueOf(c.fieldAccent) }
             else -> { icon.visibility = VISIBLE; icon.imageTintList = tint }
         }
         clear.imageTintList = tint
-        everywhere.imageTintList = ColorStateList.valueOf(accent)
-        val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(c.text, 0x22))
+        everywhere.imageTintList = ColorStateList.valueOf(c.fieldAccent)
+        val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(c.fieldText, 0x22))
         clear.background = RippleDrawable(ripple, null, null)
         everywhere.background = RippleDrawable(ripple, null, null)
     }

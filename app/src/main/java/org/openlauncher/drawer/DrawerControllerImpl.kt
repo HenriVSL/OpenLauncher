@@ -58,6 +58,7 @@ import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.model.AppInfo
 import org.openlauncher.model.AppKey
+import org.openlauncher.theme.SystemBars
 import org.openlauncher.util.AppActions
 import java.text.Collator
 import kotlin.math.hypot
@@ -111,7 +112,9 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private val content = FrameLayout(launcher)
     private val searchField = DrawerSearchField(launcher)
     private val tabBar = DrawerTabBar(launcher)
-    private val folderWindow = DrawerFolderWindow(launcher, cells)
+    /** Folder windows use Style → Folders colours, so their cells get their own colour set. */
+    private val folderCells = DrawerCells(launcher, this)
+    private val folderWindow = DrawerFolderWindow(launcher, folderCells)
     private var recycler: RecyclerView? = null
     private var adapter: DrawerAdapter? = null
     private var scroller: FastScrollerView? = null
@@ -125,8 +128,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     // ---- State ----
     override var isOpen = false
         private set
-    private var savedLightStatus: Boolean? = null
-    private var savedLightNav: Boolean? = null
     private var pendingCloseAfterLaunch = false
     private var pendingResetAfterLaunch = false
     private var chipsJob: Job? = null
@@ -177,6 +178,8 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private fun buildPanel() {
         cells.config = config
         cells.colors = colors
+        folderCells.config = config
+        folderCells.colors = DrawerColors.resolveFolder(launcher)
         panel.removeAllViews()
         column.removeAllViews()
         content.removeAllViews()
@@ -231,7 +234,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         content.addView(rv, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         if (config.fastScrollbar) {
             val fs = FastScrollerView(launcher, rv).apply {
-                setColors(colors.accent, colors.surfaceOpaque, FastScrollerView.idleColor(colors.text))
+                setColors(colors.accent, colors.onAccent, FastScrollerView.idleColor(colors.text))
                 setPadding(0, dp(8), 0, dp(8))
                 onDragStateChanged = { if (it) hideKeyboard() }
             }
@@ -625,23 +628,8 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     }
 
     /** Status/navigation bar icon colours that stay legible over the drawer background. */
-    private fun applySystemBars(opening: Boolean) {
-        val ctl = WindowCompat.getInsetsController(launcher.window, launcher.window.decorView)
-        if (opening) {
-            if (savedLightStatus == null) {
-                savedLightStatus = ctl.isAppearanceLightStatusBars
-                savedLightNav = ctl.isAppearanceLightNavigationBars
-            }
-            val light = colors.wantsLightBars
-            ctl.isAppearanceLightStatusBars = light
-            ctl.isAppearanceLightNavigationBars = light
-        } else {
-            savedLightStatus?.let { ctl.isAppearanceLightStatusBars = it }
-            savedLightNav?.let { ctl.isAppearanceLightNavigationBars = it }
-            savedLightStatus = null
-            savedLightNav = null
-        }
-    }
+    @Suppress("UNUSED_PARAMETER")
+    private fun applySystemBars(opening: Boolean) = SystemBars.apply(launcher)
 
     override fun onBackPressed(): Boolean {
         if (folderWindow.isShowing) { folderWindow.dismiss(true); return true }
@@ -651,15 +639,17 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     override fun reloadSettings() {
         val next = DrawerConfig.read(prefs)
-        if (next == config) {
+        // Theme changes (palette, mode, wallpaper, Style colours) rebuild too, not only settings.
+        val fresh = DrawerColors.resolve(launcher, next.transparency)
+        if (next == config && fresh == colors && DrawerColors.resolveFolder(launcher) == folderCells.colors) {
             // Bar settings aren't part of DrawerConfig; restyle just the field when they change.
             if (SearchBarStyler.styleFor(prefs, SearchBarStyler.Bar.DRAWER) != lastBarStyle) styleSearchField()
             return
         }
         config = next
-        colors = DrawerColors.resolve(launcher, config.transparency)
+        colors = fresh
         buildPanel()
-        if (isOpen) loadChips()
+        if (isOpen) { loadChips(); applySystemBars(true) }
     }
 
     // =====================================================================================
@@ -704,7 +694,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     override fun onFolderClick(folder: DrawerFolder, view: View) {
         hideKeyboard()
         folderWindow.show(
-            folder, config.columns, colors,
+            folder, config.columns, folderCells.colors,
             radiusDp = prefs[Prefs.FOLDER_RADIUS],
             transparency = prefs[Prefs.FOLDER_TRANSPARENCY],
             animate = animationsOn,

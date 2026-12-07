@@ -6,7 +6,6 @@ import android.os.UserHandle
 import android.util.LruCache
 import android.view.View
 import androidx.core.graphics.drawable.toBitmap
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -179,8 +178,8 @@ object BadgeBinder {
         return color ?: accent(context)
     }
 
-    fun accent(context: Context): Int =
-        MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF3F6FD8.toInt())
+    /** Launcher-wide accent (Style → Palette and Mode) for badges without an icon colour. */
+    fun accent(context: Context): Int = org.openlauncher.theme.LauncherTheme.get(context).current().scheme.primary
 
     // ---- View binding ----
 

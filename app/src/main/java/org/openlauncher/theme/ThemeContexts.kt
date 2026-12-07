@@ -93,25 +93,55 @@ object ThemeContexts {
 
     /**
      * For the settings app and the action picker: call in onCreate *before* super.onCreate
-     * (replaces SettingsTheme.applyTo). Sets the local night mode from Style → Mode, applies the
+     * (via [ThemeActivities.attach]). Sets the local night mode from Style → Mode, applies the
      * palette overlay and a custom Settings surface colour. Returns [themeKey] so the activity can
      * `recreate()` when a later state's key differs (overlays can't be removed from a live theme).
      */
-    fun applyToActivity(activity: AppCompatActivity, state: ThemeState = LauncherTheme.get(activity).current()): Any {
-        val mode = if (state.isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+    fun applyToActivity(
+        activity: AppCompatActivity,
+        state: ThemeState = LauncherTheme.get(activity).current(),
+        windowBackground: Boolean = true,
+    ): Any {
+        val dark = settingsDark(state)
+        val mode = if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         if (activity.delegate.localNightMode != mode) activity.delegate.localNightMode = mode
-        val overlay = overlayRes(activity, state)
+        val overlay = overlayRes(activity, state, dark)
         if (overlay != 0) activity.theme.applyStyle(overlay, true)
         val c = state.colors(ThemeSurface.SETTINGS)
-        if (c.customSurface) activity.window.setBackgroundDrawable(c.surface.toDrawable())
+        if (windowBackground && c.customSurface) activity.window.setBackgroundDrawable(c.surface.toDrawable())
         return themeKey(activity, state)
     }
 
     /** Changes whenever an Activity themed by [applyToActivity] must be recreated. */
     fun themeKey(context: Context, state: ThemeState): Any {
         val c = state.colors(ThemeSurface.SETTINGS)
-        return listOf(state.isDark, overlayRes(context, state), c.customSurface, c.surface)
+        val dark = settingsDark(state)
+        return listOf(dark, overlayRes(context, state, dark), c.customSurface, c.surface)
     }
+
+    /**
+     * Light/dark theme of the settings app. A custom Settings surface colour decides it, so the
+     * theme's own text colours (titles, summaries, Material widgets) stay readable on that surface.
+     */
+    fun settingsDark(state: ThemeState): Boolean {
+        val c = state.colors(ThemeSurface.SETTINGS)
+        return if (c.customSurface) c.isDark else state.isDark
+    }
+
+    /**
+     * Context for a dialog, sheet or Material view shown from [context]: the Launcher (which
+     * handles uiMode itself, so its own theme ignores Style → Mode) is wrapped with [wrap]; other
+     * activities are already themed and are returned as they are.
+     */
+    fun forDialog(context: Context): Context =
+        if (context is org.openlauncher.Launcher) wrap(context) else context
+
+    /**
+     * Palette colours (no per-surface custom colours) matching a Material dialog built on [wrap]:
+     * for content views placed inside such a dialog so their text matches its background.
+     */
+    fun dialogColors(context: Context): SurfaceColors =
+        SurfaceResolver.resolve(ThemeSurface.POPUP, LauncherTheme.get(context).current().scheme, SurfaceOverrides())
 
     /** AppCompat night-mode constant for Style → Mode (never FOLLOW_SYSTEM: the engine already resolved it). */
     fun appCompatNightMode(state: ThemeState): Int =

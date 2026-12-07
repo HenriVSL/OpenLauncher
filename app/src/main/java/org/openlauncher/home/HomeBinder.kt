@@ -172,7 +172,7 @@ class HomeBinder(private val launcher: Launcher, private val home: HomeView, pri
 
     private fun styleIcon(iv: IconView, item: LayoutItem) {
         val dock = item.container == Container.DOCK
-        iv.useDesktopStyle()
+        org.openlauncher.theme.ThemeViews.desktopLabel(iv, org.openlauncher.theme.LauncherTheme.get(launcher).colors(org.openlauncher.theme.ThemeSurface.HOME))
         iv.iconScalePercent = if (dock) config.effectiveDockIconSize else config.iconSize
         iv.showLabel = (if (dock) config.dockLabels else config.labels) && item.title != ""
     }

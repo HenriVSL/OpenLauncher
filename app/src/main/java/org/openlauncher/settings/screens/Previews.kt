@@ -15,8 +15,6 @@ import org.openlauncher.data.BoolPref
 import org.openlauncher.data.IntPref
 import org.openlauncher.data.get
 import org.openlauncher.model.AppInfo
-import org.openlauncher.settings.ColorMath
-import org.openlauncher.settings.SettingsExtraPrefs
 import org.openlauncher.settings.StyleSurface
 import org.openlauncher.settings.framework.Attr
 import org.openlauncher.settings.framework.GridPreviewView
@@ -24,7 +22,8 @@ import org.openlauncher.settings.framework.Row
 import org.openlauncher.settings.framework.appearance
 import org.openlauncher.settings.framework.copy
 import org.openlauncher.settings.framework.dp
-import org.openlauncher.settings.framework.themeColor
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeViews
 import org.openlauncher.ui.IconView
 
 /**
@@ -56,7 +55,7 @@ class IconPreviewRow(
         val apps = (pickApps?.invoke(all) ?: all).take(count)
         for (a in apps) {
             val v = IconView(ctx).apply {
-                useDesktopStyle()
+                ThemeViews.desktopLabel(this, LauncherTheme.get(ctx).colors(StyleSurface.HOME))
                 isClickable = false
                 isLongClickable = false
                 bind(ctx.app.icons.get(a.key).copy(), a.label)
@@ -140,19 +139,16 @@ class SurfacePreviewRow(private val surface: StyleSurface) : Row() {
     }
 
     override fun onBind() {
-        val p = ctx.app.prefs
-        fun resolve(pref: IntPref, attr: Int) = p[pref].let { if (it == SettingsExtraPrefs.SYSTEM_COLOR) ctx.themeColor(attr) else it }
-        val surfaceColor = resolve(SettingsExtraPrefs.surfaceColor(surface), com.google.android.material.R.attr.colorSurface)
-        val textColor = resolve(SettingsExtraPrefs.textColor(surface), com.google.android.material.R.attr.colorOnSurface)
-        val accentColor = resolve(SettingsExtraPrefs.accentColor(surface), Attr.primary)
-        val alpha = ColorMath.alphaForTransparency(p[SettingsExtraPrefs.transparency(surface)])
+        // Exactly what the launcher paints, including derived contrast colours. refresh(): the
+        // pref that triggered this bind may not have reached the engine's listener yet.
+        val c = LauncherTheme.get(ctx).refresh().colors(surface)
         card.background = GradientDrawable().apply {
             cornerRadius = ctx.dp(20).toFloat()
-            setColor(ColorMath.withAlpha(surfaceColor, alpha * ColorMath.alpha(surfaceColor) / 255))
+            setColor(c.background)
         }
-        title.setTextColor(textColor)
-        body.setTextColor(ColorMath.withAlpha(textColor, 0xB3))
-        accent.setTextColor(if (ColorMath.isLight(accentColor)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
-        accent.background = GradientDrawable().apply { cornerRadius = ctx.dp(18).toFloat(); setColor(accentColor) }
+        title.setTextColor(c.text)
+        body.setTextColor(c.secondaryText)
+        accent.setTextColor(c.onAccent)
+        accent.background = ThemeViews.rounded(c.accent, ctx.dp(18).toFloat())
     }
 }

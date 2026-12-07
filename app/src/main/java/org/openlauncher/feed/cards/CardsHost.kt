@@ -25,7 +25,7 @@ import org.openlauncher.feed.media.MediaSources
  *
  * Drawer and search use it as:
  * ```
- * val cards = CardsHost(launcher, CardSurface.DRAWER, FeedColors.cardStyleFor(themedContext))
+ * val cards = CardsHost(launcher, CardSurface.DRAWER, FeedColors.cardStyleFor(launcher, ThemeSurface.DRAWER))
  * container.addView(cards.view)
  * ```
  */

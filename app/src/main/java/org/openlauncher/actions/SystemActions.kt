@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.openlauncher.theme.ThemeContexts
 import org.openlauncher.R
 
 /**
@@ -57,7 +58,7 @@ object SystemActions {
 
     fun showAccessibilityDialog(activity: Activity) {
         if (activity.isFinishing) return
-        MaterialAlertDialogBuilder(activity)
+        MaterialAlertDialogBuilder(ThemeContexts.forDialog(activity))
             .setTitle(R.string.actions_accessibility_needed_title)
             .setMessage(R.string.actions_accessibility_needed_message)
             .setPositiveButton(R.string.actions_open_settings) { _, _ -> openAccessibilitySettings(activity) }
@@ -67,7 +68,7 @@ object SystemActions {
 
     private fun showLockSetupDialog(activity: Activity) {
         if (activity.isFinishing) return
-        val b = MaterialAlertDialogBuilder(activity).setTitle(R.string.actions_lock_needed_title)
+        val b = MaterialAlertDialogBuilder(ThemeContexts.forDialog(activity)).setTitle(R.string.actions_lock_needed_title)
         if (Build.VERSION.SDK_INT >= 28) {
             b.setMessage(R.string.actions_lock_needed_message)
                 .setPositiveButton(R.string.actions_accessibility_button) { _, _ -> openAccessibilitySettings(activity) }

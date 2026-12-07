@@ -42,6 +42,12 @@ import org.openlauncher.data.get
 import org.openlauncher.model.LayoutItem
 import org.openlauncher.popup.LongPressDrag
 import org.openlauncher.popup.PopupStyle
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.SystemBarLogic
+import org.openlauncher.theme.SystemBars
+import org.openlauncher.theme.ThemeContexts
+import org.openlauncher.theme.ThemeSurface
+import org.openlauncher.theme.ThemeViews
 import org.openlauncher.ui.IconView
 
 /** Lays children out on a fixed cols × rows grid of equal cells, row by row. */
@@ -78,6 +84,7 @@ class FolderWindow(
     private val app = launcher.app
     private val prefs = app.prefs
     private val style = PopupStyle(launcher)
+    private val colors = LauncherTheme.get(launcher).colors(ThemeSurface.FOLDER)
     private val folderId = folder.id
     private val immersive = prefs[Prefs.FOLDER_MODE] == FolderMode.IMMERSIVE
     private val paged = prefs[Prefs.FOLDER_SCROLL] == ScrollDirection.HORIZONTAL
@@ -92,12 +99,12 @@ class FolderWindow(
 
     private val iconScale = prefs[Prefs.FOLDER_ICON_SIZE].takeIf { it > 0 } ?: prefs[Prefs.HOME_ICON_SIZE]
     private val showLabels = prefs[Prefs.FOLDER_LABELS]
-    private val textColor = style.onSurface
+    private val textColor = colors.text
 
     init {
         isClickable = true
         isFocusableInTouchMode = true
-        if (immersive) setBackgroundColor(0x99000000.toInt())
+        if (immersive) setBackgroundColor(SystemBarLogic.folderScrim(colors))
         val radius = if (immersive) style.dpf(28f) else style.dpf(prefs[Prefs.FOLDER_RADIUS].toFloat())
         card.background = style.rounded(FolderStyle.windowColor(launcher), radius)
         if (prefs[Prefs.FOLDER_SHADOW] && !immersive) card.elevation = style.dpf(8f)
@@ -130,8 +137,7 @@ class FolderWindow(
         }
         nameField.apply {
             hint = launcher.getString(R.string.folder_edit_name_hint)
-            setHintTextColor(style.onSurfaceVariant)
-            setTextColor(textColor)
+            ThemeViews.editText(this, colors)
             textSize = if (immersive) 22f else 16f
             background = null
             isSingleLine = true
@@ -146,10 +152,10 @@ class FolderWindow(
         row.addView(nameField, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         val more = ImageView(launcher).apply {
             setImageResource(R.drawable.folder_ic_more)
-            imageTintList = ColorStateList.valueOf(style.onSurfaceVariant)
+            imageTintList = ColorStateList.valueOf(colors.secondaryText)
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = launcher.getString(R.string.folder_menu)
-            background = style.ripple(style.dpf(20f))
+            background = ThemeViews.ripple(colors, style.dpf(20f))
             setOnClickListener { showMenu(it) }
         }
         row.addView(more, LinearLayout.LayoutParams(style.dp(40), style.dp(40)))
@@ -157,7 +163,7 @@ class FolderWindow(
     }
 
     private fun showMenu(v: View) {
-        val menu = PopupMenu(launcher, v)
+        val menu = PopupMenu(ThemeContexts.wrap(launcher), v)
         menu.menu.add(0, 1, 0, R.string.folder_select_apps)
         menu.menu.add(0, 2, 1, R.string.folder_sort)
         menu.setOnMenuItemClickListener {
@@ -232,7 +238,7 @@ class FolderWindow(
     private fun buildDots(n: Int) {
         repeat(n) { i ->
             dots.addView(View(launcher).apply {
-                background = style.rounded(style.onSurfaceVariant, style.dpf(3f))
+                background = style.rounded(colors.secondaryText, style.dpf(3f))
                 alpha = if (i == 0) 1f else 0.3f
             }, LinearLayout.LayoutParams(style.dp(6), style.dp(6)).apply { marginStart = style.dp(3); marginEnd = style.dp(3) })
         }
@@ -303,6 +309,7 @@ class FolderWindow(
                     else bindContents(contents, folder)
                 }
         }
+        if (immersive) SystemBars.apply(launcher)
         if (!PopupStyle.animationsOff(launcher)) {
             card.alpha = 0f; card.scaleX = 0.85f; card.scaleY = 0.85f
             card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
@@ -355,6 +362,7 @@ class FolderWindow(
         hideKeyboard()
         job?.cancel()
         onClosed()
+        if (immersive) SystemBars.apply(launcher)
         if (Build.VERSION.SDK_INT >= 31 && immersive) launcher.homeLayer.setRenderEffect(null)
         val remove = { (parent as? ViewGroup)?.removeView(this) }
         if (animate && !PopupStyle.animationsOff(launcher)) {

@@ -1,10 +1,8 @@
 package org.openlauncher.home
 
-import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Intent
 import android.content.pm.LauncherApps
-import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -36,7 +34,6 @@ import org.openlauncher.app
 import org.openlauncher.data.AppRepository
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.SearchBarPlacement
-import org.openlauncher.data.TriState
 import org.openlauncher.data.get
 import org.openlauncher.data.set
 import org.openlauncher.model.Container
@@ -44,6 +41,11 @@ import org.openlauncher.model.ItemType
 import org.openlauncher.model.LayoutItem
 import org.openlauncher.search.SearchBarStyler
 import org.openlauncher.settings.SettingsActivity
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.SystemBars
+import org.openlauncher.theme.ThemeContexts
+import org.openlauncher.theme.ThemeSurface
+import org.openlauncher.theme.ThemeViews
 import org.openlauncher.util.AppActions
 
 /**
@@ -135,6 +137,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         })
 
         applyConfig()
+        applyTheme()
         home.workspace.snapToPage(defaultPage, false)
 
         scope.launch {
@@ -238,6 +241,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         }
         if (wallpaperZoom.enabled != prefs[Prefs.HOME_WALLPAPER_ZOOM]) wallpaperZoom.enabled = prefs[Prefs.HOME_WALLPAPER_ZOOM]
         restyleSearchBars()
+        applyTheme()
         updateEditBar()
         if (prefs[Prefs.HOME_NEEDS_DEFAULT_LAYOUT]) {
             prefs.set(Prefs.HOME_NEEDS_DEFAULT_LAYOUT, false)
@@ -267,25 +271,28 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         layout.add(p.copy(type = ItemType.SEARCH_WIDGET))
     }
 
-    /** Status bar visibility and icon tint on home (Look & feel). */
+    /** Status bar visibility, icon tint and black bars on home (Look & feel). */
     private fun applyWindowFlags() {
         val window = launcher.window
         val ctl = WindowCompat.getInsetsController(window, window.decorView)
         if (prefs[Prefs.LF_SHOW_STATUS_BAR]) ctl.show(WindowInsetsCompat.Type.statusBars()) else ctl.hide(WindowInsetsCompat.Type.statusBars())
-        val dark = when (prefs[Prefs.LF_DARK_ICONS]) {
-            TriState.ON -> true
-            TriState.OFF -> false
-            TriState.AUTO -> if (Build.VERSION.SDK_INT >= 27) {
-                runCatching {
-                    val colors = WallpaperManager.getInstance(launcher).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-                    colors != null && Build.VERSION.SDK_INT >= 31 && (colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
-                }.getOrDefault(false)
-            } else false
+        // Picks the drawer's / search window's tint instead while they are open.
+        SystemBars.apply(launcher)
+    }
+
+    private var themeKey: Any? = null
+
+    /** Style → Home screen colours on home-owned chrome; rebinds icons when label or folder-icon colours change. */
+    private fun applyTheme() {
+        val t = LauncherTheme.get(launcher).current()
+        val h = t.colors(ThemeSurface.HOME)
+        home.editBar.applyColors(h)
+        val key = listOf(h.customText, h.text, t.colors(ThemeSurface.FOLDER).background)
+        if (themeKey != null && key != themeKey) {
+            binder.invalidateIcons()
+            bind(layout.items.value, app.apps.apps.value)
         }
-        // The drawer and search window tint the bars for their own background while open.
-        if (launcher.drawer.isOpen || launcher.search.isOpen) return
-        ctl.isAppearanceLightStatusBars = dark
-        ctl.isAppearanceLightNavigationBars = dark
+        themeKey = key
     }
 
     // ---- Pages ----
@@ -383,7 +390,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
 
     private fun showUndo(text: Int, onUndo: () -> Unit, onCommit: () -> Unit) {
         if (!prefs[Prefs.LF_UNDO_BAR]) { onCommit(); return }
-        Snackbar.make(home, text, Snackbar.LENGTH_LONG)
+        ThemeViews.snackbar(Snackbar.make(home, text, Snackbar.LENGTH_LONG), LauncherTheme.get(launcher).colors(ThemeSurface.POPUP))
             // Above the dock, search bar and indicator (or the widget sheet in edit mode), never over them.
             .setAnchorView(home.undoAnchor)
             .setAction(R.string.home_undo) { onUndo() }
@@ -551,7 +558,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
     }
 
     override fun onCardLongPressed(page: Int, card: View) {
-        val menu = PopupMenu(launcher, card)
+        val menu = PopupMenu(ThemeContexts.wrap(launcher), card)
         menu.menu.add(0, 1, 0, R.string.home_default_page)
         menu.menu.add(0, 2, 1, R.string.home_remove_page).isEnabled = pageCount > 1 && !isLocked
         menu.setOnMenuItemClickListener {

@@ -6,8 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.openlauncher.data.Prefs
-import org.openlauncher.data.ThemeMode
-import org.openlauncher.settings.ThemeModeResolver.Night
 
 class SearchProviderListTest {
     @Test fun defaultPrefParsesToBuiltIns() {
@@ -57,33 +55,6 @@ class SearchProviderListTest {
     @Test fun duplicatesAndBlanksDropped() {
         assertEquals(listOf("google"), SearchProviderList.parse("google,,google, "))
     }
-}
-
-class ThemeModeResolverTest {
-    @Test fun fixedModes() {
-        assertEquals(Night.FOLLOW_SYSTEM, ThemeModeResolver.resolve(ThemeMode.FOLLOW_SYSTEM, true, 0, 0, 0))
-        assertEquals(Night.LIGHT, ThemeModeResolver.resolve(ThemeMode.LIGHT, false, 0, 0, 0))
-        assertEquals(Night.DARK, ThemeModeResolver.resolve(ThemeMode.DARK, true, 0, 0, 0))
-    }
-
-    @Test fun autoFollowsWallpaper() {
-        assertEquals(Night.LIGHT, ThemeModeResolver.resolve(ThemeMode.AUTO, true, 0, 0, 0))
-        assertEquals(Night.DARK, ThemeModeResolver.resolve(ThemeMode.AUTO, false, 0, 0, 0))
-        assertEquals(Night.FOLLOW_SYSTEM, ThemeModeResolver.resolve(ThemeMode.AUTO, null, 0, 0, 0))
-    }
-
-    @Test fun scheduleWrapsMidnight() {
-        val start = 19 * 60; val end = 7 * 60
-        assertEquals(Night.DARK, ThemeModeResolver.resolve(ThemeMode.SCHEDULE, null, 23 * 60, start, end))
-        assertEquals(Night.DARK, ThemeModeResolver.resolve(ThemeMode.SCHEDULE, null, 3 * 60, start, end))
-        assertEquals(Night.LIGHT, ThemeModeResolver.resolve(ThemeMode.SCHEDULE, null, 12 * 60, start, end))
-        assertEquals(Night.LIGHT, ThemeModeResolver.resolve(ThemeMode.SCHEDULE, null, end, start, end))
-        assertTrue(ThemeModeResolver.inWindow(600, 540, 720))
-        assertFalse(ThemeModeResolver.inWindow(800, 540, 720))
-        assertFalse(ThemeModeResolver.inWindow(5, 60, 60))
-    }
-
-    @Test fun formatMinutes() { assertEquals("07:05", ThemeModeResolver.formatMinutes(425)) }
 }
 
 class ColorMathTest {

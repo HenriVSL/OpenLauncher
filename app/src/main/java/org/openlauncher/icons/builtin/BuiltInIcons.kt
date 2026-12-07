@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.openlauncher.theme.ThemeContexts
 import org.openlauncher.R
 
 /**
@@ -64,7 +65,8 @@ object BuiltInIcons {
         find(ref)?.let { ContextCompat.getDrawable(context, it.drawable)?.mutate() }
 
     /** Shows the set as a grid; [onPicked] gets the chosen `builtin:<name>` reference. */
-    fun showPicker(context: Context, onPicked: (String) -> Unit) {
+    fun showPicker(base: Context, onPicked: (String) -> Unit) {
+        val context = ThemeContexts.forDialog(base)
         val d = context.resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
         var dialog: AlertDialog? = null

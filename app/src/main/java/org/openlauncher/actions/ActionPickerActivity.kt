@@ -41,7 +41,7 @@ import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
 import org.openlauncher.model.AppInfo
-import org.openlauncher.settings.SettingsTheme
+import org.openlauncher.theme.ThemeActivities
 import org.openlauncher.settings.framework.appearance
 import org.openlauncher.settings.framework.copy
 import org.openlauncher.settings.framework.dp
@@ -67,7 +67,7 @@ class ActionPickerActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        SettingsTheme.applyTo(this)
+        ThemeActivities.attach(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setResult(Activity.RESULT_CANCELED)

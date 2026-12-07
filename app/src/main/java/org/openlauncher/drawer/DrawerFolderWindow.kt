@@ -11,7 +11,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.openlauncher.R
@@ -58,10 +57,10 @@ class DrawerFolderWindow(context: Context, private val cells: DrawerCells) : Fra
         list.overScrollMode = OVER_SCROLL_NEVER
     }
 
-    fun show(folder: DrawerFolder, columns: Int, colors: DrawerColors, radiusDp: Int, transparency: Int, animate: Boolean) {
-        val bgAlpha = (255 * (100 - transparency.coerceIn(0, 100)) / 100f).toInt()
+    /** [colors] come from [DrawerColors.resolveFolder]; their background already carries [transparency]. */
+    fun show(folder: DrawerFolder, columns: Int, colors: DrawerColors, radiusDp: Int, @Suppress("UNUSED_PARAMETER") transparency: Int, animate: Boolean) {
         card.background = GradientDrawable().apply {
-            setColor(ColorUtils.setAlphaComponent(colors.surfaceOpaque, bgAlpha))
+            setColor(colors.background)
             cornerRadius = dp(radiusDp).toFloat()
         }
         card.elevation = dp(8).toFloat()

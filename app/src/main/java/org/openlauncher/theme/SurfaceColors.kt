@@ -44,11 +44,11 @@ data class SurfaceColors(
     val ripple: Int get() = ColorScience.withAlpha(text, 0x1F)
 
     /**
-     * Whether system-bar icons over this surface should be dark. When the surface is mostly
-     * transparent the wallpaper decides ([overWallpaperLight], null = unknown → light icons).
+     * Whether system-bar icons over this surface should be dark. A see-through surface (the feed is
+     * 50 % by default) is judged by its blend with the wallpaper ([overWallpaperLight], null = unknown).
      */
     fun darkSystemBarIcons(overWallpaperLight: Boolean? = null): Boolean =
-        if (alpha > 128) !isDark else overWallpaperLight == true
+        SystemBarLogic.darkIconsOver(ColorScience.tone(surface), alpha, overWallpaperLight)
 }
 
 /** The user's Style-page values for one surface; 0 colour = palette ([SettingsExtraPrefs.SYSTEM_COLOR]). */

@@ -7,6 +7,8 @@ import android.view.View
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 import com.google.android.material.color.MaterialColors
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeSurface
 import kotlin.math.roundToInt
 
 /** Small view helpers shared by the settings framework and the action picker. */
@@ -21,7 +23,23 @@ fun View.dp(v: Int): Int = context.dp(v)
 fun android.graphics.drawable.Drawable.copy(): android.graphics.drawable.Drawable =
     constantState?.newDrawable()?.mutate() ?: this
 
-fun Context.themeColor(attr: Int): Int = MaterialColors.getColor(this, attr, 0xFF808080.toInt())
+/**
+ * A theme colour, with Style → Settings custom colours (theming engine) for the roles they cover:
+ * text, secondary text and accent (with its on-colour), so rows stay readable on a custom surface.
+ */
+fun Context.themeColor(attr: Int): Int {
+    val c = LauncherTheme.get(this).colors(ThemeSurface.SETTINGS)
+    val custom = c.customSurface || c.customText || c.customAccent
+    if (custom) {
+        when (attr) {
+            com.google.android.material.R.attr.colorOnSurface -> return c.text
+            com.google.android.material.R.attr.colorOnSurfaceVariant -> return c.secondaryText
+            androidx.appcompat.R.attr.colorPrimary -> return c.accent
+            com.google.android.material.R.attr.colorOnPrimary -> return c.onAccent
+        }
+    }
+    return MaterialColors.getColor(this, attr, 0xFF808080.toInt())
+}
 
 fun TextView.appearance(attr: Int) {
     val tv = TypedValue()

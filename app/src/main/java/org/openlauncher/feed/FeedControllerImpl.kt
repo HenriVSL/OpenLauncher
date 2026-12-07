@@ -11,7 +11,6 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +27,7 @@ import org.openlauncher.data.get
 import org.openlauncher.feed.media.MediaSources
 import org.openlauncher.settings.FeedTransition
 import org.openlauncher.settings.SettingsExtraPrefs
+import org.openlauncher.theme.SystemBars
 
 /**
  * Hosts the [FeedView] in [container] (a full-screen layer the Launcher stacks between home and
@@ -63,7 +63,8 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     override val progress: StateFlow<Float> = _progress
     private var shown = false
     private var anim: ValueAnimator? = null
-    private var savedLightBars: Boolean? = null
+    /** Whether the feed covers enough of home to set the system bar tint. */
+    private var barsOverFeed = false
     private var rowsStale = true
 
     // Declared before init {} (which calls reloadSettings) so they are set when first used.
@@ -81,6 +82,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
 
     init {
         container.visibility = View.GONE
+        SystemBars.setExtraSurface(launcher) { config?.takeIf { barsOverFeed && it.enabled }?.colors?.wantsLightBars }
         reloadSettings()
         // Ranked rows follow launches and installs; refresh lazily (when next shown) if hidden.
         scope.launch {
@@ -156,6 +158,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         feedView = v
         rowsStale = true
         applyProgress(keepProgress)
+        if (barsOverFeed) SystemBars.apply(launcher)
         if (shown) refreshContent()
     }
 
@@ -165,6 +168,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     }
 
     override fun destroy() {
+        SystemBars.setExtraSurface(launcher, null)
         launcher.root.removeOnLayoutChangeListener(edgeLayoutListener)
         cancelAnim()
         applyProgress(0f)
@@ -218,20 +222,10 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     }
 
     private fun updateBars(p: Float) {
-        val c = config ?: return
-        val window = launcher.window
-        val ctl = WindowCompat.getInsetsController(window, window.decorView)
-        if (p >= 0.5f) {
-            if (savedLightBars == null) savedLightBars = ctl.isAppearanceLightStatusBars
-            ctl.isAppearanceLightStatusBars = c.colors.wantsLightBars
-            ctl.isAppearanceLightNavigationBars = c.colors.wantsLightBars
-        } else {
-            savedLightBars?.let {
-                ctl.isAppearanceLightStatusBars = it
-                ctl.isAppearanceLightNavigationBars = it
-            }
-            savedLightBars = null
-        }
+        val over = p >= 0.5f
+        if (over == barsOverFeed) return
+        barsOverFeed = over
+        SystemBars.apply(launcher)
     }
 
     private fun cancelAnim() {

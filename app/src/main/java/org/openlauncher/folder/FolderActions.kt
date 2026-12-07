@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.view.View
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.openlauncher.theme.ThemeContexts
 import org.openlauncher.Launcher
 import org.openlauncher.R
 import org.openlauncher.app
@@ -47,7 +48,7 @@ object FolderActions {
         val apps = app.apps.apps.value
         val inFolder = app.layout.folderContents(folderId).filter { it.type == ItemType.APP }.mapNotNull { it.appKey }.toSet()
         val checked = BooleanArray(apps.size) { apps[it].key in inFolder }
-        MaterialAlertDialogBuilder(launcher)
+        MaterialAlertDialogBuilder(ThemeContexts.forDialog(launcher))
             .setTitle(R.string.folder_edit_folder)
             .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), checked) { _, i, c -> checked[i] = c }
             .setPositiveButton(R.string.folder_done) { _, _ ->

@@ -63,6 +63,9 @@ class Launcher : AppCompatActivity() {
     private val resultHandlers = HashMap<Int, (Int, Intent?) -> Unit>()
     private var nextRequestCode = 1000
 
+    /** Theming engine observation: re-applies colours live (palette, mode, wallpaper, schedule, Style colours). */
+    private var themeHandle: AutoCloseable? = null
+
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         applyOrientation()
         if (::home.isInitialized) {
@@ -98,6 +101,16 @@ class Launcher : AppCompatActivity() {
         homeImpl.start()
 
         app.prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        org.openlauncher.theme.SystemBars.attachScrims(this)
+        var firstTheme = true
+        themeHandle = org.openlauncher.theme.LauncherTheme.get(this).observe {
+            // The first call is the state the controllers were just built with.
+            if (firstTheme) { firstTheme = false; return@observe }
+            home.reloadSettings()
+            drawer.reloadSettings()
+            feed.reloadSettings()
+            org.openlauncher.theme.SystemBars.apply(this)
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -114,6 +127,7 @@ class Launcher : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        themeHandle?.close()
         app.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         if (::feed.isInitialized) feed.destroy()
         super.onDestroy()

@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.openlauncher.theme.ThemeContexts
 import java.util.Locale
 
 /** A searchable single-choice list dialog (app, activity and folder pickers). */
@@ -25,7 +26,9 @@ object PickerDialog {
     class Entry<T>(val value: T, val label: String, val subtitle: String? = null, val icon: () -> Drawable?)
 
     /** Shows the picker; [onPick] gets the chosen value, or null when dismissed. */
-    fun <T> show(context: Context, title: String, entries: List<Entry<T>>, onPick: (T?) -> Unit): AlertDialog {
+    fun <T> show(base: Context, title: String, entries: List<Entry<T>>, onPick: (T?) -> Unit): AlertDialog {
+        // Rows read the dialog theme's colours, so they match its (Style → Mode) background.
+        val context = ThemeContexts.forDialog(base)
         val dp = context.resources.displayMetrics.density
         var picked = false
         lateinit var dialog: AlertDialog

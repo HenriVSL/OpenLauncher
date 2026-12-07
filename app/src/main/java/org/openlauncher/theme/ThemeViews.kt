@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
+import com.google.android.material.snackbar.Snackbar
 import org.openlauncher.ui.IconView
 import org.openlauncher.ui.SearchBarView
 
@@ -54,6 +55,23 @@ object ThemeViews {
 
     /** Drawer / folder / search icon cell: label in the surface text colour, no shadow. */
     fun iconView(v: IconView, c: SurfaceColors) = v.useSurfaceStyle(c.text)
+
+    /**
+     * Desktop/dock label over the wallpaper: white with a shadow, or the Home screen text colour
+     * when the user picked one on the Style page (the shadow stays for legibility).
+     */
+    fun desktopLabel(v: IconView, home: SurfaceColors) {
+        v.useDesktopStyle()
+        if (home.customText) v.setTextColor(home.text)
+    }
+
+    /** Snackbar (Undo bar) on this surface: opaque surface fill, text and action in its colours. */
+    fun snackbar(bar: Snackbar, c: SurfaceColors): Snackbar {
+        bar.setBackgroundTint(c.surface)
+        bar.setTextColor(c.text)
+        bar.setActionTextColor(c.accent)
+        return bar
+    }
 
     /** Text, hint, highlight, cursor and handle colours of an input field. */
     fun editText(v: EditText, c: SurfaceColors) {

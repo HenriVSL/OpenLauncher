@@ -1,14 +1,13 @@
 package org.openlauncher.drawer
 
 import android.content.Context
-import android.graphics.Color
-import androidx.core.graphics.ColorUtils
-import com.google.android.material.color.MaterialColors
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.SurfaceColors
+import org.openlauncher.theme.ThemeSurface
 
 /**
- * Drawer colours from the Material You theme (DESIGN.md Style tab: System palette by default)
- * with the drawer transparency applied to the background only. Per-surface custom colours from
- * the Style tab can plug in here once the settings package stores them.
+ * Drawer colours from the theming engine (DESIGN.md Style tab → App drawer and Drawer search bar):
+ * palette or custom surface/text/accent, with the drawer transparency applied to [background].
  */
 data class DrawerColors(
     /** Panel background including transparency. */
@@ -20,29 +19,45 @@ data class DrawerColors(
     /** Search field / chip fill. */
     val field: Int,
     val divider: Int,
-) {
+    /** Text and glyphs on [accent] (fast-scroller bubble). */
+    val onAccent: Int = surfaceOpaque,
+    /** Search field fill, text and glyphs (Style → Drawer search bar). */
+    val searchField: Int = field,
+    val fieldText: Int = text,
+    val fieldTextSecondary: Int = textSecondary,
+    val fieldAccent: Int = accent,
     /** Whether system bar icons should be dark over this background. */
-    val wantsLightBars: Boolean
-        get() = Color.alpha(background) > 128 && ColorUtils.calculateLuminance(surfaceOpaque) > 0.5
-
+    val wantsLightBars: Boolean = false,
+) {
     companion object {
-        fun resolve(context: Context, transparencyPercent: Int): DrawerColors {
-            val surface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.WHITE)
-            val onSurface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
-            val onVariant = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.DKGRAY)
-            val primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF3F6FD8.toInt())
-            val container = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, ColorUtils.blendARGB(surface, onSurface, 0.08f))
-            val outline = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutlineVariant, ColorUtils.setAlphaComponent(onSurface, 0x33))
-            val alpha = (255 * (100 - transparencyPercent.coerceIn(0, 100)) / 100f).toInt()
-            return DrawerColors(
-                background = ColorUtils.setAlphaComponent(surface, alpha),
-                surfaceOpaque = surface,
-                text = onSurface,
-                textSecondary = onVariant,
-                accent = primary,
-                field = container,
-                divider = outline,
-            )
+        /** [transparencyPercent] is unused: the engine applies Style → App drawer → Transparency. */
+        fun resolve(context: Context, @Suppress("UNUSED_PARAMETER") transparencyPercent: Int): DrawerColors {
+            val state = LauncherTheme.get(context).current()
+            val c = state.colors(ThemeSurface.DRAWER)
+            return from(c, state.colors(ThemeSurface.SEARCHBAR_DRAWER), c.darkSystemBarIcons(state.wallpaperLight))
         }
+
+        /** Colours for drawer folder windows (DESIGN.md: drawer folders use the folder window styling). */
+        fun resolveFolder(context: Context): DrawerColors {
+            val c = LauncherTheme.get(context).colors(ThemeSurface.FOLDER)
+            return from(c, null, !c.isDark)
+        }
+
+        private fun from(c: SurfaceColors, bar: SurfaceColors?, darkBars: Boolean) = DrawerColors(
+            background = c.background,
+            surfaceOpaque = c.surface,
+            text = c.text,
+            textSecondary = c.secondaryText,
+            accent = c.accent,
+            // Chips and folder previews sit on the panel; the search field has its own bar colours.
+            field = c.container,
+            divider = c.divider,
+            onAccent = c.onAccent,
+            searchField = bar?.background ?: c.container,
+            fieldText = bar?.text ?: c.text,
+            fieldTextSecondary = bar?.secondaryText ?: c.secondaryText,
+            fieldAccent = bar?.accent ?: c.accent,
+            wantsLightBars = darkBars,
+        )
     }
 }

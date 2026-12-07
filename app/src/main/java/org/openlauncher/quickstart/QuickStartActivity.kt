@@ -50,7 +50,7 @@ import org.openlauncher.quickstart.importer.LauncherBackupReader
 import org.openlauncher.quickstart.importer.LayoutImporter
 import org.openlauncher.quickstart.importer.ParsedSource
 import org.openlauncher.quickstart.importer.SourceKind
-import org.openlauncher.settings.SettingsTheme
+import org.openlauncher.theme.ThemeActivities
 import org.openlauncher.settings.framework.Attr
 import org.openlauncher.settings.framework.appearance
 import org.openlauncher.settings.framework.copy
@@ -94,7 +94,7 @@ class QuickStartActivity : AppCompatActivity() {
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::readFile) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        SettingsTheme.applyTo(this)
+        ThemeActivities.attach(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         iconPacks = IconPacks.installed(this)

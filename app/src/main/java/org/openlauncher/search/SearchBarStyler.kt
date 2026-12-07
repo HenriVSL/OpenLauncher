@@ -23,7 +23,8 @@ import org.openlauncher.settings.SearchBarLogo
 import org.openlauncher.settings.SearchInterface
 import org.openlauncher.settings.SettingsExtraPrefs
 import org.openlauncher.settings.StyleSurface
-import com.google.android.material.color.MaterialColors
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeViews
 import org.openlauncher.ui.SearchBarView
 import org.openlauncher.util.AppActions
 
@@ -92,13 +93,12 @@ object SearchBarStyler {
         val st = styleFor(launcher.app.prefs, which)
         bar.cornerRadiusDp = st.radiusDp
 
-        // Colours (Style → <bar> search bar); null = keep the system default look.
-        if (colors) {
-            bar.surfaceColor = st.withAlpha(st.surfaceColor ?: DEFAULT_SURFACE)
-            bar.hint.setTextColor(st.textColor ?: DEFAULT_TEXT)
-            bar.iconColor = DEFAULT_ICON
-        }
-        val accent = st.accentColor ?: MaterialColors.getColor(launcher, androidx.appcompat.R.attr.colorPrimary, DEFAULT_ICON)
+        // Colours (Style → <bar> search bar) from the theming engine: the bar's palette roles with
+        // its custom surface/text/accent and transparency on top. Before the right icon, whose
+        // date reads the hint colour.
+        val c = LauncherTheme.get(launcher).colors(which.surface)
+        if (colors) ThemeViews.searchBar(bar, c)
+        val accent = c.accent
         bar.logo.imageTintList = ColorStateList.valueOf(bar.iconColor)
         when (st.logo) {
             SearchBarLogo.COLOR -> { bar.logo.visibility = View.VISIBLE; bar.logo.imageTintList = ColorStateList.valueOf(accent) }
@@ -121,10 +121,6 @@ object SearchBarStyler {
         if (google && openGoogleSearch(launcher, source, query)) return
         if (query.isEmpty()) launcher.search.open() else launcher.search.open(query)
     }
-
-    private const val DEFAULT_SURFACE = 0xE6FFFFFF.toInt()
-    private const val DEFAULT_TEXT = 0xFF444746.toInt()
-    private const val DEFAULT_ICON = 0xFF5F6368.toInt()
 
     /** Search interface → Google app: hands the tap to the Google app's search screen. */
     private fun openGoogleSearch(launcher: Launcher, source: View, query: String): Boolean {
