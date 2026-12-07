@@ -24,6 +24,16 @@ object FeedLogic {
     fun mayStart(x: Float, edgePx: Float, page: Int, infiniteScroll: Boolean, edgeSwipe: Boolean): Boolean =
         (page == 0 && !infiniteScroll) || (edgeSwipe && x <= edgePx)
 
+    /**
+     * The left-edge strip (left, top, right, bottom) excluded from the system Back gesture so
+     * Edge swipe works with gesture navigation: [edgePx] wide, [heightPx] tall, vertically centred.
+     */
+    fun edgeExclusion(width: Int, height: Int, edgePx: Float, heightPx: Float): IntArray {
+        val h = heightPx.toInt().coerceAtMost(height)
+        val top = (height - h) / 2
+        return intArrayOf(0, top, edgePx.toInt().coerceAtMost(width), top + h)
+    }
+
     /** Open (true) or closed after a release at [progress] with horizontal [velocity] (px/s, + = towards open). */
     fun settleOpen(progress: Float, velocity: Float, minFling: Float): Boolean = when {
         velocity > minFling -> true

@@ -27,6 +27,12 @@ class FeedLogicTest {
         assertTrue(FeedLogic.abandons(20f, 0f, slop, opening = false))
     }
 
+    @Test fun edgeExclusionIsCentredStrip() {
+        assertEquals(listOf(0, 1000, 96, 1600), FeedLogic.edgeExclusion(1344, 2600, 96f, 600f).toList())
+        // Never taller than the window.
+        assertEquals(listOf(0, 0, 96, 400), FeedLogic.edgeExclusion(1344, 400, 96f, 600f).toList())
+    }
+
     @Test fun startsFromFirstPageOrEdge() {
         assertTrue(FeedLogic.mayStart(500f, 80f, page = 0, infiniteScroll = false, edgeSwipe = false))
         assertFalse(FeedLogic.mayStart(500f, 80f, page = 1, infiniteScroll = false, edgeSwipe = false))
