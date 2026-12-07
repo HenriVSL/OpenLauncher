@@ -150,8 +150,6 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         val keepProgress = _progress.value
         removeView()
         val v = FeedView(themed, launcher, c.colors, c.columns)
-        v.onCloseDrag = { p -> cancelAnim(); applyProgress(p) }
-        v.onCloseRelease = { vx -> settleWith(vx, v.flingThreshold) }
         container.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // A rebuilt page missed the window's last inset dispatch.
         ViewCompat.requestApplyInsets(v)
@@ -258,10 +256,11 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         }
     }
 
-    override fun settle(velocityX: Float) = settleWith(velocityX, ViewConfiguration.get(launcher).scaledMinimumFlingVelocity * 3f)
+    override fun settle(velocityX: Float) =
+        settleWith(velocityX, ViewConfiguration.get(launcher).scaledMinimumFlingVelocity * 3f, startedOpen = _progress.value >= 0.5f)
 
-    private fun settleWith(velocityX: Float, minFling: Float) {
-        animateTo(if (FeedLogic.settleOpen(_progress.value, velocityX, minFling)) 1f else 0f, true)
+    private fun settleWith(velocityX: Float, minFling: Float, startedOpen: Boolean) {
+        animateTo(if (FeedLogic.settleOpen(_progress.value, velocityX, minFling, startedOpen)) 1f else 0f, true)
     }
 
     override fun open(animate: Boolean) {
@@ -307,12 +306,19 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         feedView?.scrollToTop()
     }
 
-    // ---- Swipe-in gesture (Launcher.dispatchTouchEvent hook) ----
+    // ---- Swipe gestures (Launcher.dispatchTouchEvent hook) ----
+    //
+    // Both directions are recognised here from the raw touch stream: a rightward swipe on home
+    // opens the feed, a leftward swipe on the open feed closes it. Doing the close here too (not
+    // inside the feed's vertical scroller, which grabs any gesture that drifts a few pixels
+    // vertically) keeps leaving the feed as easy as entering it.
 
     private val slop = ViewConfiguration.get(launcher).scaledTouchSlop.toFloat()
     private val minFling = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity * 3f
     private var tracking = false
     private var dragging = false
+    /** Direction of the tracked gesture: true = closing an open feed, false = opening. */
+    private var closing = false
     private var downX = 0f
     private var downY = 0f
     private var originX = 0f
@@ -323,13 +329,25 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             !widgets.isSheetShowing && !home.isInEditMode && !drag.isDragging
     }
 
+    /** Nothing (drawer, search, popup, folder, drag) is covering the open feed. */
+    private fun feedIsTop(): Boolean = with(launcher) {
+        !drawer.isOpen && !search.isOpen && !popup.isShowing && !folders.isOpen && !drag.isDragging
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragging = false
                 downX = ev.rawX; downY = ev.rawY
-                tracking = isEnabled && !isOpen && anim == null && feedView != null && homeIsTop() &&
-                    FeedLogic.mayStart(ev.rawX, FeedLogic.EDGE_DP * dp, launcher.home.currentPage, prefs[Prefs.HOME_INFINITE_SCROLL], prefs[Prefs.FEED_EDGE_SWIPE])
+                val view = feedView
+                val idle = isEnabled && anim == null && view != null
+                closing = idle && _progress.value >= 1f
+                tracking = when {
+                    !idle -> false
+                    closing -> feedIsTop() && !view!!.startsOnHorizontalScroller(ev.rawX, ev.rawY)
+                    else -> !isOpen && homeIsTop() &&
+                        FeedLogic.mayStart(ev.rawX, FeedLogic.EDGE_DP * dp, launcher.home.currentPage, prefs[Prefs.HOME_INFINITE_SCROLL], prefs[Prefs.FEED_EDGE_SWIPE])
+                }
                 velocity?.recycle()
                 velocity = if (tracking) VelocityTracker.obtain().also { it.addMovement(ev) } else null
                 return false
@@ -340,19 +358,22 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
                 if (!dragging) {
+                    val recognised = if (closing) FeedLogic.isCloseSwipe(dx, dy, slop) else FeedLogic.isOpenSwipe(dx, dy, slop)
                     when {
                         ev.pointerCount > 1 -> { tracking = false; return false }
-                        FeedLogic.isOpenSwipe(dx, dy, slop) -> {
+                        recognised -> {
                             dragging = true
                             originX = ev.rawX
+                            cancelAnim()
                             cancelUnderlying(ev)
                         }
-                        FeedLogic.abandons(dx, dy, slop, opening = true) -> { tracking = false; return false }
+                        FeedLogic.abandons(dx, dy, slop, opening = !closing) -> { tracking = false; return false }
                         else -> return false
                     }
                 }
                 val w = container.width.toFloat().coerceAtLeast(1f)
-                applyProgress(((ev.rawX - originX) / w).coerceIn(0f, 1f))
+                val start = if (closing) 1f else 0f
+                applyProgress((start + (ev.rawX - originX) / w).coerceIn(0f, 1f))
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -368,7 +389,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
                 dragging = false
                 velocity?.recycle()
                 velocity = null
-                if (was) settleWith(vx, minFling)
+                if (was) settleWith(vx, minFling, startedOpen = closing)
                 return was
             }
         }

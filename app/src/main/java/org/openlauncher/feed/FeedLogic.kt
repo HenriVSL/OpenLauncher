@@ -34,11 +34,22 @@ object FeedLogic {
         return intArrayOf(0, top, edgePx.toInt().coerceAtMost(width), top + h)
     }
 
-    /** Open (true) or closed after a release at [progress] with horizontal [velocity] (px/s, + = towards open). */
-    fun settleOpen(progress: Float, velocity: Float, minFling: Float): Boolean = when {
+    /**
+     * Fraction of the screen width a drag must travel to commit without a fling. Matches the
+     * workspace's page-change threshold so entering and leaving the feed feel like changing pages.
+     */
+    const val COMMIT_FRACTION = 0.35f
+
+    /**
+     * Open (true) or closed after a release at [progress] with horizontal [velocity] (px/s,
+     * + = towards open). [startedOpen] is the state the drag began in: the gesture commits once it
+     * has travelled [COMMIT_FRACTION] away from that state, in either direction.
+     */
+    fun settleOpen(progress: Float, velocity: Float, minFling: Float, startedOpen: Boolean): Boolean = when {
         velocity > minFling -> true
         velocity < -minFling -> false
-        else -> progress >= 0.5f
+        startedOpen -> progress > 1f - COMMIT_FRACTION
+        else -> progress >= COMMIT_FRACTION
     }
 
     data class Transform(

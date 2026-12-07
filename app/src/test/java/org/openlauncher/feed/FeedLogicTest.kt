@@ -43,11 +43,19 @@ class FeedLogicTest {
     }
 
     @Test fun settleUsesFlingThenDistance() {
-        assertTrue(FeedLogic.settleOpen(0.1f, 2000f, 500f))
-        assertFalse(FeedLogic.settleOpen(0.9f, -2000f, 500f))
-        assertTrue(FeedLogic.settleOpen(0.6f, 100f, 500f))
-        assertFalse(FeedLogic.settleOpen(0.4f, -100f, 500f))
-        assertTrue(FeedLogic.settleOpen(0.5f, 0f, 500f))
+        assertTrue(FeedLogic.settleOpen(0.1f, 2000f, 500f, startedOpen = false))
+        assertFalse(FeedLogic.settleOpen(0.9f, -2000f, 500f, startedOpen = true))
+        assertTrue(FeedLogic.settleOpen(0.6f, 100f, 500f, startedOpen = false))
+        assertFalse(FeedLogic.settleOpen(0.4f, -100f, 500f, startedOpen = true))
+    }
+
+    @Test fun openingAndClosingCommitAtTheSameDistance() {
+        // Opening: 35% of the width travelled from closed commits; less snaps back.
+        assertTrue(FeedLogic.settleOpen(0.36f, 0f, 500f, startedOpen = false))
+        assertFalse(FeedLogic.settleOpen(0.30f, 0f, 500f, startedOpen = false))
+        // Closing: the same 35% travelled from open (progress 0.64) commits; less stays open.
+        assertFalse(FeedLogic.settleOpen(0.64f, 0f, 500f, startedOpen = true))
+        assertTrue(FeedLogic.settleOpen(0.70f, 0f, 500f, startedOpen = true))
     }
 
     @Test fun transitionTransforms() {

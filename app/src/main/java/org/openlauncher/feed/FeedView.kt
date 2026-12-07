@@ -7,10 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.MotionEvent
-import android.view.VelocityTracker
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -41,16 +38,11 @@ import kotlin.math.roundToInt
  * Add card / Edit cards buttons, in a vertical scroller. [context] is the feed-themed context
  * (see [FeedTheming.themedContext]); [launcher] is used for popups, search and launching.
  *
- * A leftward swipe is reported through [onCloseDrag]/[onCloseRelease] so the controller can
- * slide the page away with the finger.
+ * The leftward close swipe is recognised by [FeedControllerImpl] from the raw touch stream, the
+ * same way as the opening swipe, so the vertical scroller can't swallow it.
  */
 @SuppressLint("ViewConstructor")
 class FeedView(context: Context, private val launcher: Launcher, val colors: FeedColors, private val columns: Int) : FrameLayout(context) {
-
-    /** Reveal fraction while closing (1 → 0). */
-    var onCloseDrag: ((progress: Float) -> Unit)? = null
-    /** Release of a close swipe with horizontal velocity in px/s (negative = leftwards). */
-    var onCloseRelease: ((velocityX: Float) -> Unit)? = null
 
     private val dp = resources.displayMetrics.density
     private val scroll = NestedScrollView(context)
@@ -196,77 +188,15 @@ class FeedView(context: Context, private val launcher: Launcher, val colors: Fee
 
     fun scrollToTop() = scroll.scrollTo(0, 0)
 
-    // ---- Close swipe ----
+    // ---- Close swipe support ----
 
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-    private val minFling = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 3f
-    private var tracking = false
-    private var closing = false
-    private var downX = 0f
-    private var downY = 0f
-    private var startX = 0f
-    private var velocity: VelocityTracker? = null
-
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = ev.rawX; downY = ev.rawY
-                closing = false
-                // Horizontal strips (photos) scroll themselves first.
-                tracking = !scrollsHorizontally(this, ev.rawX.toInt(), ev.rawY.toInt())
-                velocity?.recycle()
-                velocity = VelocityTracker.obtain().also { it.addMovement(ev) }
-            }
-            MotionEvent.ACTION_MOVE -> {
-                velocity?.addMovement(ev)
-                if (tracking && !closing) {
-                    val dx = ev.rawX - downX
-                    val dy = ev.rawY - downY
-                    if (ev.pointerCount == 1 && FeedLogic.isCloseSwipe(dx, dy, slop)) {
-                        closing = true
-                        startX = ev.rawX
-                        parent?.requestDisallowInterceptTouchEvent(true)
-                    } else if (FeedLogic.abandons(dx, dy, slop, opening = false)) {
-                        tracking = false
-                    }
-                }
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> tracking = false
-        }
-        return closing
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(ev: MotionEvent): Boolean {
-        if (!closing) {
-            // Empty feed space: still allow the close swipe.
-            onInterceptTouchEvent(ev)
-            if (!closing) {
-                super.onTouchEvent(ev)
-                return true
-            }
-        }
-        velocity?.addMovement(ev)
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> {
-                val w = width.toFloat().coerceAtLeast(1f)
-                onCloseDrag?.invoke((1f + (ev.rawX - startX) / w).coerceIn(0f, 1f))
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                var vx = 0f
-                if (ev.actionMasked == MotionEvent.ACTION_UP) velocity?.let { it.computeCurrentVelocity(1000); vx = it.xVelocity }
-                closing = false
-                tracking = false
-                velocity?.recycle()
-                velocity = null
-                onCloseRelease?.invoke(vx)
-            }
-        }
-        return true
-    }
-
-    /** Minimum fling velocity the controller should use for settling a close swipe. */
-    val flingThreshold: Float get() = minFling
+    /**
+     * Whether a touch at raw ([rawX], [rawY]) lands on a horizontally scrolling row (e.g. a photo
+     * strip). Such rows scroll themselves, so the controller doesn't treat a leftward swipe that
+     * starts there as closing the feed.
+     */
+    fun startsOnHorizontalScroller(rawX: Float, rawY: Float): Boolean =
+        scrollsHorizontally(this, rawX.toInt(), rawY.toInt())
 
     private fun scrollsHorizontally(v: View, rawX: Int, rawY: Int): Boolean {
         if (v !== this && (v.canScrollHorizontally(1) || v.canScrollHorizontally(-1))) return true
@@ -283,11 +213,5 @@ class FeedView(context: Context, private val launcher: Launcher, val colors: Fee
     private fun hit(v: View, x: Int, y: Int): Boolean {
         v.getLocationOnScreen(loc)
         return x >= loc[0] && x < loc[0] + v.width && y >= loc[1] && y < loc[1] + v.height
-    }
-
-    override fun onDetachedFromWindow() {
-        velocity?.recycle()
-        velocity = null
-        super.onDetachedFromWindow()
     }
 }
