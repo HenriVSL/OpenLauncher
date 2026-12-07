@@ -29,7 +29,10 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.color.MaterialColors
+import org.openlauncher.theme.LauncherTheme
+import org.openlauncher.theme.ThemeActivities
+import org.openlauncher.theme.ThemeSurface
+import org.openlauncher.theme.ThemeViews
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.openlauncher.R
@@ -63,23 +66,31 @@ class SecondaryLauncher : AppCompatActivity() {
     private fun dp(v: Int) = (v * dp).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Theming engine: Style → Mode / palette, recreated when they change.
+        ThemeActivities.attach(this, windowBackground = false)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val surface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, 0xFF1F1F1F.toInt())
-        val onSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF.toInt())
-        val container = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHigh, surface)
+        // An app grid with a filter field: the App drawer and Drawer search bar colours apply.
+        val theme = LauncherTheme.get(this)
+        val drawer = theme.colors(ThemeSurface.DRAWER)
+        val bar = theme.colors(ThemeSurface.SEARCHBAR_DRAWER)
+        val onSurface = drawer.text
+        val container = bar.background
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // Overlay and virtual displays often have no wallpaper; keep labels legible either way.
-            setBackgroundColor(ColorUtils.setAlphaComponent(surface, 0xE6))
+            // Overlay and virtual displays often have no wallpaper: keep labels legible either way
+            // by never letting the drawer background drop below 90 % opacity here.
+            val bg = drawer.background
+            setBackgroundColor(ColorUtils.setAlphaComponent(bg, maxOf(android.graphics.Color.alpha(bg), 0xE6)))
         }
+        ThemeViews.systemBarIcons(window, darkIcons = !drawer.isDark)
         field = EditText(this).apply {
             setHint(R.string.secondary_search_hint)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(onSurface)
-            setHintTextColor(ColorUtils.setAlphaComponent(onSurface, 0x99))
+            setTextColor(bar.text)
+            setHintTextColor(bar.secondaryText)
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_FILTER
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
