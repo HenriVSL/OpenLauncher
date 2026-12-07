@@ -83,6 +83,22 @@ class PopupMenuModelTest {
     }
 
     @Test
+    fun feedWidgetPopup() {
+        assertEquals(
+            listOf(REMOVE, PopupAction.RESIZE, PopupAction.MOVE_DOWN, PopupAction.PADDING, APP_INFO),
+            PopupMenuModel.forFeedWidget(canMoveUp = false, canMoveDown = true, canReconfigure = false).textList,
+        )
+        assertEquals(
+            listOf(REMOVE, PopupAction.RESIZE, PopupAction.MOVE_UP, PopupAction.MOVE_DOWN, PopupAction.PADDING, APP_INFO, PopupAction.RECONFIGURE),
+            PopupMenuModel.forFeedWidget(canMoveUp = true, canMoveDown = true, canReconfigure = true).textList,
+        )
+        assertEquals(
+            listOf(PopupAction.MOVE_UP, PopupAction.PADDING),
+            PopupMenuModel.applyLock(PopupMenuModel.forFeedWidget(true, false, false, hasApp = false), locked = true).textList,
+        )
+    }
+
+    @Test
     fun searchBarPopupOffersReplaceAndSettings() {
         assertEquals(listOf(PopupAction.REPLACE, PopupAction.WIDGET_SETTINGS), PopupMenuModel.forSearchBar(inLayout = false).textList)
         assertEquals(

@@ -78,6 +78,21 @@ class WidgetBindFlow(private val host: LauncherWidgetHost, private val starter: 
         }
     }
 
+    /**
+     * Widget popup → Reconfigure: the provider's configure activity for an id that is already
+     * placed. Unlike [configure], a cancel leaves the widget as it was.
+     */
+    fun reconfigure(id: Int) {
+        val code = starter.allocateRequestCode { _, _ -> }
+        try {
+            host.startAppWidgetConfigureActivityForResult(activity, id, 0, code, null)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(activity, R.string.widgets_configure_failed, Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            Toast.makeText(activity, R.string.widgets_configure_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // The widget stays: many providers work unconfigured, and the user can still remove it.
     private fun configureFailed(onDone: (Boolean) -> Unit) {
         Toast.makeText(activity, R.string.widgets_configure_failed, Toast.LENGTH_SHORT).show()

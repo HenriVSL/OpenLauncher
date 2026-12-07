@@ -100,7 +100,8 @@ object UndoBar {
             LauncherTheme.get(launcher).colors(ThemeSurface.POPUP),
         )
         // Above the dock and search bar (or the widget sheet in edit mode), never over them.
-        launcher.home.undoAnchor?.takeIf { it.isAttachedToWindow }?.let { bar.setAnchorView(it) }
+        // The feed has no dock: the bar sits at the bottom of the screen there.
+        if (!launcher.feed.isOpen) launcher.home.undoAnchor?.takeIf { it.isAttachedToWindow }?.let { bar.setAnchorView(it) }
         bar.setAction(org.openlauncher.R.string.popup_undo) { restore(launcher, snapshot) }
         bar.addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {
             override fun onDismissed(transientBottomBar: com.google.android.material.snackbar.Snackbar?, event: Int) {

@@ -22,10 +22,13 @@ class LayoutSerializerTest {
         BackupItem(7, ItemType.DEEP_SHORTCUT, Container.DESKTOP, component = "com.b/.B", userSerial = main, intentUri = "new_tab", customIcon = "pack:icons/b"),
         BackupItem(8, ItemType.INTENT_SHORTCUT, Container.DESKTOP, intentUri = "tel:1#Intent;end", title = "Mum", subX = 1, subY = 1),
         BackupItem(10, ItemType.APP, Container.DESKTOP, cellX = 3, component = "com.a/.A", userSerial = main, customIcon = "builtin:phone"),
+        // A feed widget: order in cellX, height in extras.
+        BackupItem(11, ItemType.WIDGET, Container.FEED, cellX = 1, component = "com.w/.Provider", userSerial = main, appWidgetId = 78, extras = "{\"h\":240}"),
     )
 
     @Test fun fullRoundTripPreservesEverything() {
         assertEquals(items, LayoutSerializer.fromFullJson(LayoutSerializer.toFullJson(items)))
+        assertTrue(LayoutSerializer.toFullJson(items).contains("\"feed\""))
     }
 
     @Test fun portableExcludesWidgetsAndDeviceData() {

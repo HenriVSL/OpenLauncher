@@ -39,6 +39,11 @@ object Container {
     const val DESKTOP = -100L
     const val DOCK = -101L
     const val DRAWER_FOLDER_ROOT = -102L
+    /**
+     * The feed (widget page). Only WIDGET items; [LayoutItem.cellX] is the order from the top and
+     * the height in dp is extras "h" (the width is always the page width).
+     */
+    const val FEED = -103L
 }
 
 enum class ItemType(val id: Int) {
@@ -65,6 +70,7 @@ enum class ItemType(val id: Int) {
  * (0 or 1) shift the item by half a cell.
  * For DOCK items, [cellX] is the slot index and [screen] the dock page.
  * For items in a folder, [cellX] is the rank (order) inside the folder.
+ * For FEED items, [cellX] is the order from the top and extras "h" the height in dp.
  */
 data class LayoutItem(
     val id: Long = 0,

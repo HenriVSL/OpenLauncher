@@ -87,9 +87,13 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
 
     // ---- sheet ----
 
-    override fun showSheet() {
+    override fun showSheet() = showSheet(null)
+
+    override fun showPicker(onPick: (AppWidgetProviderInfo) -> Unit) = showSheet(onPick)
+
+    private fun showSheet(onPick: ((AppWidgetProviderInfo) -> Unit)?) {
         if (sheet != null) return
-        val s = WidgetSheet(launcher, scope)
+        val s = WidgetSheet(launcher, scope, onPick?.let { pick -> { info -> hideSheet(animate = true); pick(info) } })
         s.onHidden = { launcher.overlayLayer.removeView(s.root) }
         s.onDragStarted = { hideSheet(animate = false) }
         launcher.overlayLayer.addView(s.root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -181,7 +185,7 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
             Toast.makeText(launcher, R.string.widgets_app_missing, Toast.LENGTH_SHORT).show()
             return
         }
-        bindFlow.bindAndConfigure(info, GridMetrics.sizeOptions(launcher, item.spanX, item.spanY)) { newId ->
+        bindFlow.bindAndConfigure(info, GridMetrics.optionsFor(launcher, item)) { newId ->
             if (newId == null) return@bindAndConfigure
             val stored = app.layout.get(item.id) ?: run { host.deleteAppWidgetId(newId); return@bindAndConfigure }
             if (stored.appWidgetId >= 0 && stored.appWidgetId != newId) host.deleteAppWidgetId(stored.appWidgetId)
@@ -191,20 +195,36 @@ class WidgetControllerImpl(private val launcher: Launcher) : WidgetController {
 
     // ---- placing ----
 
-    override fun bindDroppedWidget(info: AppWidgetProviderInfo, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) {
-        val options = GridMetrics.sizeOptions(launcher, placement.spanX, placement.spanY)
+    override fun bindDroppedWidget(info: AppWidgetProviderInfo, placement: LayoutItem, onResult: (LayoutItem?) -> Unit) =
+        bind(info, ShortcutItems.at(placement, ItemType.WIDGET), GridMetrics.sizeOptions(launcher, placement.spanX, placement.spanY), onResult)
+
+    override fun bindWidget(info: AppWidgetProviderInfo, template: LayoutItem, widthDp: Int, heightDp: Int, onResult: (LayoutItem?) -> Unit) =
+        bind(info, template.copy(id = 0, type = ItemType.WIDGET), GridMetrics.sizeOptionsDp(widthDp, heightDp), onResult)
+
+    /** Bind permission + configure, then stores [item] with the new id. */
+    private fun bind(info: AppWidgetProviderInfo, item: LayoutItem, options: android.os.Bundle, onResult: (LayoutItem?) -> Unit) {
         bindFlow.bindAndConfigure(info, options) { id ->
             if (id == null) {
                 onResult(null)
                 return@bindAndConfigure
             }
             val serial = app.apps.serialFor(info.profile)
-            val item = ShortcutItems.at(placement, ItemType.WIDGET).copy(
-                appWidgetId = id,
-                appKey = AppKey(info.provider, serial),
-            )
-            onResult(app.layout.add(item))
+            onResult(app.layout.add(item.copy(appWidgetId = id, appKey = AppKey(info.provider, serial))))
         }
+    }
+
+    private fun providerOf(item: LayoutItem): AppWidgetProviderInfo? =
+        if (item.type == ItemType.WIDGET && item.appWidgetId >= 0) runCatching { awm.getAppWidgetInfo(item.appWidgetId) }.getOrNull() else null
+
+    override fun canReconfigure(item: LayoutItem): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 28) return false
+        val info = providerOf(item) ?: return false
+        return info.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
+    }
+
+    override fun reconfigure(item: LayoutItem) {
+        if (!canReconfigure(item)) return
+        bindFlow.reconfigure(item.appWidgetId)
     }
 
     /**

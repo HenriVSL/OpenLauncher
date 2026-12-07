@@ -19,6 +19,9 @@
     <string name="popup_padding_on">Padding: on</string>
     <string name="popup_padding_off">Padding: off</string>
     <string name="popup_resize">Resize</string>
+    <string name="popup_move_up">Move up</string>
+    <string name="popup_move_down">Move down</string>
+    <string name="popup_reconfigure">Reconfigure</string>
     <string name="popup_drag_to_pin">Drag to add to home screen</string>
 
     <!-- Messages -->

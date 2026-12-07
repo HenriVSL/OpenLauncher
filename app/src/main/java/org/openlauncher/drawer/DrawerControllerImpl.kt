@@ -1,10 +1,6 @@
 package org.openlauncher.drawer
 
 import org.openlauncher.search.SearchBarStyler
-import org.openlauncher.feed.FeedColors
-import org.openlauncher.feed.cards.CardRepository
-import org.openlauncher.feed.cards.CardSurface
-import org.openlauncher.feed.cards.CardsHost
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -85,11 +81,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     private val matcher = AppMatcher()
     private val groupStore = DrawerGroupStore.get(launcher)
     private val cells = DrawerCells(launcher, this)
-    private val cardRepo = CardRepository.get(launcher)
-    private val cards = CardsHost(launcher, CardSurface.DRAWER, FeedColors.cardStyleFor(launcher)).also { cells.cardsView = it.view }
-    private var lastHasCards: Boolean? = null
-
-    private fun hasDrawerCards() = cardRepo.cards.value.any { it.enabled && CardSurface.DRAWER in it.surfaces }
     private val collator = Collator.getInstance()
     private val buckets: (String) -> String = DrawerBuckets.forLocale()
     private val flingVelocity = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity * 6f
@@ -321,14 +312,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
     // =====================================================================================
 
     private fun observe() {
-        // Adding or removing the drawer's cards row (Cards settings) changes the list itself.
-        scope.launch {
-            cardRepo.cards.collect {
-                val has = hasDrawerCards()
-                if (lastHasCards != null && has != lastHasCards) refresh()
-                lastHasCards = has
-            }
-        }
         scope.launch {
             val groupState = combine(groupStore.groups, groupStore.folderMeta, groupStore.categoryExcluded) { g, m, e -> Triple(g, m, e) }
             combine(app.apps.apps, app.hiddenApps.hidden, groupState, groupStore.categoryOverrides, combine(app.icons.version, app.icons.overrides.version) { a, b -> a + b * 1_000_003 }) { a, h, g, o, v ->
@@ -446,7 +429,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
             headerItems += DrawerItem.SearchEverywhere(query.trim(), results.isEmpty())
         } else {
             if (tab.kind == DrawerLogic.TabKind.APPS) {
-                if (hasDrawerCards()) headerItems += DrawerItem.Cards
                 if (config.frequentShortcuts && chips.isNotEmpty()) headerItems += DrawerItem.Chips(chips)
                 if (config.frequentApps) {
                     val byKey = visible.associateBy { it.key.flatten() }
@@ -497,7 +479,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
                 is DrawerItem.Chips -> cells.newChipsRow().also { cells.bindChips(it, item.chips) }
                 is DrawerItem.Frequent -> cells.newFrequentRow().also { cells.bindFrequent(it, item.apps) }
                 DrawerItem.Divider -> cells.newDivider()
-                DrawerItem.Cards -> cells.newCardsSlot().also { cells.bindCards(it) }
                 is DrawerItem.SearchEverywhere -> cells.newSearchEverywhere().also { cells.bindSearchEverywhere(it, item) }
                 else -> continue
             }
@@ -541,7 +522,6 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         val fresh = DrawerColors.resolve(launcher, config.transparency)
         if (fresh != colors) { colors = fresh; buildPanel() } else refresh()
         loadChips()
-        cards.refresh()
 
         root.visibility = View.VISIBLE
         if (insets == null) ViewCompat.getRootWindowInsets(container)?.let { insets = it; applyInsets() }

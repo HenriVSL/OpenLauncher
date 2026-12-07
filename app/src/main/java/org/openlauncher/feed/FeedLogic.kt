@@ -1,10 +1,9 @@
 package org.openlauncher.feed
 
-import org.openlauncher.drawer.DrawerLogic
 import org.openlauncher.settings.FeedTransition
 import kotlin.math.abs
 
-/** Pure feed rules: swipe recognition, settle decisions, transition transforms and row ranking. */
+/** Pure feed rules: swipe recognition, settle decisions and transition transforms. */
 object FeedLogic {
 
     /** Distance from the left screen edge (dp) where an edge swipe may start. */
@@ -67,24 +66,5 @@ object FeedLogic {
             FeedTransition.SLIDE -> Transform(-(1 - p) * width, 1f, 0f)
             FeedTransition.FADE -> Transform(0f, p, 0f)
         }
-    }
-
-    /** App usage keys from UsageStore, without the shortcut keys ("sc:…"). */
-    fun isAppKey(key: String) = !key.startsWith(DrawerLogic.SHORTCUT_PREFIX)
-
-    fun isShortcutKey(key: String) = key.startsWith(DrawerLogic.SHORTCUT_PREFIX)
-
-    /**
-     * The first [limit] of [rankedKeys] that resolve through [resolve] (null = uninstalled, hidden
-     * or otherwise unavailable), keeping order.
-     */
-    fun <T> pickResolvable(rankedKeys: List<String>, limit: Int, resolve: (String) -> T?): List<T> {
-        if (limit <= 0) return emptyList()
-        val out = ArrayList<T>(limit)
-        for (k in rankedKeys) {
-            if (out.size >= limit) break
-            resolve(k)?.let { out += it }
-        }
-        return out
     }
 }

@@ -19,8 +19,6 @@ sealed class DrawerItem {
     data class Chips(val chips: List<ShortcutChip>) : DrawerItem()
     data class Frequent(val apps: List<AppInfo>) : DrawerItem()
     data object Divider : DrawerItem()
-    /** Feed cards with "App drawer" among their surfaces (one shared CardsHost view). */
-    data object Cards : DrawerItem()
     data class App(val app: AppInfo) : DrawerItem()
     data class Folder(val folder: DrawerFolder) : DrawerItem()
     /** "Search everywhere for …" at the end of filtered results (also the no-results state). */

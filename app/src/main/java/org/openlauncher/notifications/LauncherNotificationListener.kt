@@ -16,10 +16,9 @@ import androidx.core.graphics.createBitmap
 import kotlin.math.max
 
 /**
- * Notification listener for badges, the popup's notification section and (through
- * MediaSessionManager.getActiveSessions, which requires an enabled listener component) the media
- * card. Feeds [NotificationStore]; all processing happens on one worker thread so events stay
- * ordered and icon loading never blocks the main thread.
+ * Notification listener for badges and the popup's notification section. Feeds
+ * [NotificationStore]; all processing happens on one worker thread so events stay ordered and
+ * icon loading never blocks the main thread.
  */
 class LauncherNotificationListener : NotificationListenerService() {
 

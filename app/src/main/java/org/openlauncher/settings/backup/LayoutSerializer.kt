@@ -221,6 +221,7 @@ object LayoutSerializer {
         Container.DESKTOP -> "desktop"
         Container.DOCK -> "dock"
         Container.DRAWER_FOLDER_ROOT -> "drawer"
+        Container.FEED -> "feed"
         else -> c
     }
 
@@ -228,6 +229,7 @@ object LayoutSerializer {
         "desktop" -> Container.DESKTOP
         "dock" -> Container.DOCK
         "drawer" -> Container.DRAWER_FOLDER_ROOT
+        "feed" -> Container.FEED
         is Number -> v.toLong()
         else -> throw BackupFormatException("Bad container $v")
     }

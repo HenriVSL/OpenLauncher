@@ -4,8 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.openlauncher.feed.cards.PlaceUris
-import org.openlauncher.feed.media.MediaInfo
 import org.openlauncher.settings.FeedTransition
 
 class FeedLogicTest {
@@ -72,33 +70,5 @@ class FeedLogicTest {
         val clamped = FeedLogic.transform(FeedTransition.PAGE, 1.7f, 1000f)
         assertEquals(0f, clamped.feedTranslationX, 0f)
         assertEquals(1000f, clamped.homeTranslationX, 0f)
-    }
-
-    @Test fun usageKeysSplitIntoAppsAndShortcuts() {
-        assertTrue(FeedLogic.isAppKey("com.a/com.a.Main#0"))
-        assertFalse(FeedLogic.isAppKey("sc:com.a/compose"))
-        assertTrue(FeedLogic.isShortcutKey("sc:com.a/compose"))
-    }
-
-    @Test fun pickResolvableSkipsUnavailableAndKeepsOrder() {
-        val keys = listOf("a", "gone", "b", "c", "d")
-        val picked = FeedLogic.pickResolvable(keys, 3) { k -> if (k == "gone") null else k.uppercase() }
-        assertEquals(listOf("A", "B", "C"), picked)
-        assertEquals(emptyList<String>(), FeedLogic.pickResolvable(keys, 0) { it })
-    }
-
-    @Test fun placeUrisUseGeoScheme() {
-        assertEquals("geo:0,0?q=Main%20St%201%2C%20Springfield", PlaceUris.navigationString("Home", "Main St 1, Springfield"))
-        assertEquals("geo:60.17,24.94?q=60.17,24.94(Work%20%26%20co)", PlaceUris.navigationString("Work & co", "60.17, 24.94"))
-        assertEquals("geo:0,0?q=K%C3%B6ln", PlaceUris.navigationString("x", "Köln"))
-    }
-
-    @Test fun mediaPositionExtrapolatesWhilePlaying() {
-        val m = MediaInfo("p", "t", null, null, isPlaying = true, durationMs = 10_000, positionMs = 1_000,
-            positionUpdatedAt = 5_000, playbackSpeed = 1f, canSeek = true)
-        assertEquals(3_000, m.positionAt(7_000))
-        assertEquals(10_000, m.positionAt(60_000))
-        assertEquals(1_000, m.copy(isPlaying = false).positionAt(60_000))
-        assertEquals(5_000, m.copy(playbackSpeed = 2f).positionAt(7_000))
     }
 }

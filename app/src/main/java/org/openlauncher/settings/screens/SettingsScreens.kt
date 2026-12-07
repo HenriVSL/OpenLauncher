@@ -30,7 +30,6 @@ object SettingsScreens {
     const val SEARCHBAR_DESKTOP = "searchbar_desktop"
     const val SEARCHBAR_DRAWER = "searchbar_drawer"
     const val SEARCHBAR_FEED = "searchbar_feed"
-    const val CARDS = "cards"
     const val LOOK_FEEL = "look_feel"
     const val POPUP_MENU = "popup_menu"
     const val GESTURES = "gestures"

@@ -34,9 +34,11 @@ object BuiltInKinds {
  *  - "managed": true when the widget follows the launcher colour theme (Custom color sheet)
  *  - "color_seed", "color_accent1" … "color_neutral2": Custom color overrides when not managed
  *    (ARGB, 0 or absent = unset); see [WidgetColorSpec]
+ *  - "h": height in dp of a feed widget (container FEED); its width is always the page width
  */
 object WidgetExtras {
     const val PADDING = "padding"
+    const val FEED_HEIGHT = "h"
     const val MANAGED = "managed"
     const val COLOR_SEED = "color_seed"
     private fun slotKey(slot: WidgetColorSlot) = "color_" + slot.key
@@ -46,6 +48,12 @@ object WidgetExtras {
 
     fun paddingEnabled(extras: String?): Boolean = obj(extras).optBoolean(PADDING, true)
     fun withPadding(extras: String?, enabled: Boolean): String = obj(extras).put(PADDING, enabled).toString()
+    /** Feed widget height in dp, or 0 when unset. */
+    fun feedHeightDp(extras: String?): Int = obj(extras).optInt(FEED_HEIGHT, 0)
+    fun withFeedHeight(extras: String?, dp: Int): String = obj(extras).put(FEED_HEIGHT, dp).toString()
+    /** [extras] without the feed height, to tell a resize apart from changes that need a new view. */
+    fun withoutFeedHeight(extras: String?): String = obj(extras).apply { remove(FEED_HEIGHT) }.toString()
+
     fun isManaged(extras: String?): Boolean = obj(extras).optBoolean(MANAGED, false)
     fun withManaged(extras: String?, managed: Boolean): String = obj(extras).put(MANAGED, managed).toString()
 
@@ -111,8 +119,27 @@ object GridMetrics {
     fun sizeOptions(context: Context, spanX: Int, spanY: Int): Bundle {
         val g = estimate(context)
         val d = context.resources.displayMetrics.density
-        val wDp = (g.cellWidthPx * spanX / d).toInt()
-        val hDp = (g.cellHeightPx * spanY / d).toInt()
+        return sizeOptionsDp((g.cellWidthPx * spanX / d).toInt(), (g.cellHeightPx * spanY / d).toInt())
+    }
+
+    /** Width of a feed widget in dp: the window width minus the feed's side padding. */
+    fun feedWidthDp(context: Context): Int {
+        val dm = context.resources.displayMetrics
+        var w = dm.widthPixels
+        if (Build.VERSION.SDK_INT >= 30) context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds?.let { w = it.width() }
+        return (w / dm.density).toInt() - 2 * FEED_SIDE_PADDING_DP
+    }
+
+    /** Side padding of the feed page (dp); widgets span the rest of the width. */
+    const val FEED_SIDE_PADDING_DP = 16
+
+    /** Size options for [item]: feed widgets use the page width and their stored height, others their cells. */
+    fun optionsFor(context: Context, item: org.openlauncher.model.LayoutItem): Bundle =
+        if (item.container == org.openlauncher.model.Container.FEED) {
+            sizeOptionsDp(feedWidthDp(context), WidgetExtras.feedHeightDp(item.extras).takeIf { it > 0 } ?: 160)
+        } else sizeOptions(context, item.spanX, item.spanY)
+
+    fun sizeOptionsDp(wDp: Int, hDp: Int): Bundle {
         return Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)

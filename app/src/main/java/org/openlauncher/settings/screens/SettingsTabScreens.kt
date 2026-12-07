@@ -42,7 +42,6 @@ object SettingsTabScreens {
         nav(R.string.settings_app_drawer, S.DRAWER) { it.getString(R.string.settings_app_drawer_summary) }
         nav(R.string.settings_folders, S.FOLDERS) { it.getString(R.string.settings_folders_summary) }
         nav(R.string.settings_search, S.SEARCH) { it.getString(R.string.settings_search_summary) }
-        nav(R.string.settings_cards, S.CARDS) { it.getString(R.string.settings_cards_summary) }
         nav(R.string.settings_look_feel, S.LOOK_FEEL) { it.getString(R.string.settings_look_feel_summary) }
         nav(R.string.settings_gestures, S.GESTURES) { it.getString(R.string.settings_gestures_summary) }
         nav(R.string.settings_feed, S.FEED) { it.getString(R.string.settings_feed_summary) }
@@ -70,7 +69,6 @@ object SettingsTabScreens {
         Screen(S.SEARCHBAR_DESKTOP, R.string.settings_searchbar_desktop, build = { searchBar(Bar.DESKTOP) }),
         Screen(S.SEARCHBAR_DRAWER, R.string.settings_searchbar_drawer, build = { searchBar(Bar.DRAWER) }),
         Screen(S.SEARCHBAR_FEED, R.string.settings_searchbar_feed, build = { searchBar(Bar.FEED) }),
-        Screen(S.CARDS, R.string.settings_cards, fragment = { org.openlauncher.feed.settings.CardsSettingsFragment() }),
         Screen(S.LOOK_FEEL, R.string.settings_look_feel, build = { lookFeel() }),
         Screen(S.POPUP_MENU, R.string.settings_popup_menu, build = { popupMenu() }),
         Screen(S.GESTURES, R.string.settings_gestures, build = { gestures() }),
@@ -407,11 +405,14 @@ object SettingsTabScreens {
         val on = { prefs[Prefs.FEED_ENABLED] }
         switch(Prefs.FEED_ENABLED, R.string.settings_feed_show, R.string.settings_feed_show_summary)
         nav(R.string.settings_colors, S.STYLE_PREFIX + StyleSurface.FEED.key).enabledWhen(on)
-        switch(Prefs.FEED_FREQUENT_APPS, R.string.settings_frequent_apps).enabledWhen(on)
-        switch(Prefs.FEED_FREQUENT_SHORTCUTS, R.string.settings_frequent_shortcuts).enabledWhen(on)
-        slider(Prefs.FEED_SHORTCUT_ROWS, R.string.settings_feed_shortcut_rows, 0, 4).enabledWhen(on)
-        switch(Prefs.FEED_SHOW_KEYBOARD, R.string.settings_show_keyboard).enabledWhen(on)
-        nav(R.string.settings_searchbar_feed, S.SEARCHBAR_FEED).enabledWhen(on)
+        val bar = { on() && prefs[Prefs.FEED_SEARCH_BAR] }
+        switch(Prefs.FEED_SEARCH_BAR, R.string.settings_feed_search_bar, R.string.settings_feed_search_bar_summary).enabledWhen(on)
+        nav(R.string.settings_searchbar_feed, S.SEARCHBAR_FEED).enabledWhen(bar)
+        switch(Prefs.FEED_SHOW_KEYBOARD, R.string.settings_show_keyboard, R.string.settings_feed_show_keyboard_summary).enabledWhen(bar)
+        dpSlider(Prefs.FEED_WIDGET_SPACING, R.string.settings_feed_widget_spacing, 32).enabledWhen(on)
+        nav(R.string.settings_widget_radius, S.HOME) {
+            it.getString(R.string.settings_feed_widget_radius_summary, it.app.prefs[Prefs.HOME_WIDGET_RADIUS])
+        }.enabledWhen(on)
         choice(SettingsExtraPrefs.FEED_TRANSITION, R.string.settings_transition_animation, R.array.settings_feed_transition_entries).enabledWhen(on)
         choice(SettingsExtraPrefs.FEED_THEME, R.string.settings_feed_theme, R.array.settings_feed_theme_entries).enabledWhen(on)
         header(R.string.settings_advanced)

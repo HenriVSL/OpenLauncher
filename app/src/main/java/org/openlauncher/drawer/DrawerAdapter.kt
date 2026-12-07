@@ -32,7 +32,6 @@ class DrawerAdapter(private val cells: DrawerCells, private val listStyle: Boole
         is DrawerItem.Chips -> T_CHIPS
         is DrawerItem.Frequent -> T_FREQUENT
         DrawerItem.Divider -> T_DIVIDER
-        DrawerItem.Cards -> T_CARDS
         is DrawerItem.App, is DrawerItem.Folder -> if (listStyle) T_ROW else T_CELL
         is DrawerItem.SearchEverywhere -> T_SEARCH
     }
@@ -42,7 +41,6 @@ class DrawerAdapter(private val cells: DrawerCells, private val listStyle: Boole
             T_CHIPS -> cells.newChipsRow()
             T_FREQUENT -> cells.newFrequentRow()
             T_DIVIDER -> cells.newDivider()
-            T_CARDS -> cells.newCardsSlot()
             T_ROW -> cells.newListRow()
             T_SEARCH -> cells.newSearchEverywhere()
             else -> cells.newIconView().apply {
@@ -57,7 +55,6 @@ class DrawerAdapter(private val cells: DrawerCells, private val listStyle: Boole
             is DrawerItem.Chips -> cells.bindChips(v as HorizontalScrollView, item.chips)
             is DrawerItem.Frequent -> cells.bindFrequent(v as LinearLayout, item.apps)
             DrawerItem.Divider -> Unit
-            DrawerItem.Cards -> cells.bindCards(v as android.widget.FrameLayout)
             is DrawerItem.App, is DrawerItem.Folder ->
                 if (listStyle) cells.bindListRow(v as LinearLayout, item) else cells.bindCell(v as IconView, item)
             is DrawerItem.SearchEverywhere -> cells.bindSearchEverywhere(v as TextView, item)
@@ -76,7 +73,6 @@ class DrawerAdapter(private val cells: DrawerCells, private val listStyle: Boole
         const val T_CELL = 3
         const val T_ROW = 4
         const val T_SEARCH = 5
-        const val T_CARDS = 6
 
         fun isListStyle(style: DrawerStyle) = style == DrawerStyle.LIST
     }

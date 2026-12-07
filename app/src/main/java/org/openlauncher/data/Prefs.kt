@@ -236,9 +236,10 @@ object Prefs {
 
     // ---- Feed ----
     val FEED_ENABLED = BoolPref("feed_enabled", true)
-    val FEED_FREQUENT_APPS = BoolPref("feed_frequent_apps", true)
-    val FEED_FREQUENT_SHORTCUTS = BoolPref("feed_frequent_shortcuts", true)
-    val FEED_SHORTCUT_ROWS = IntPref("feed_shortcut_rows", 1)
+    /** Feed → Search bar at the top of the widget page. */
+    val FEED_SEARCH_BAR = BoolPref("feed_search_bar", true)
+    /** Feed → Widget spacing (dp between widgets). */
+    val FEED_WIDGET_SPACING = IntPref("feed_widget_spacing_dp", 12)
     val FEED_SHOW_KEYBOARD = BoolPref("feed_show_keyboard", false)
     val FEED_EDGE_SWIPE = BoolPref("feed_edge_swipe", false)
 

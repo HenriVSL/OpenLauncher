@@ -17,21 +17,27 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.openlauncher.Launcher
 import org.openlauncher.app
 import org.openlauncher.data.Prefs
 import org.openlauncher.data.get
-import org.openlauncher.feed.media.MediaSources
+import org.openlauncher.model.Container
+import org.openlauncher.model.ItemType
+import org.openlauncher.model.LayoutItem
 import org.openlauncher.settings.FeedTransition
 import org.openlauncher.settings.SettingsExtraPrefs
 import org.openlauncher.theme.SystemBars
+import org.openlauncher.widgets.GridMetrics
+import org.openlauncher.widgets.WidgetExtras
 
 /**
  * Hosts the [FeedView] in [container] (a full-screen layer the Launcher stacks between home and
- * the drawer) and drives its reveal from swipes, the FEED action, Back and Home.
+ * the drawer) and drives its reveal from swipes, the FEED action, Back and Home. Also owns the
+ * feed's widgets: layout items in [Container.FEED] (order in cellX, height in extras "h"), added
+ * through the widget picker and bound with the desktop's AppWidgetHost.
  *
  * Transition animation (Feed settings): Page moves home ([Launcher.homeLayer]) together with the
  * feed, Slide moves only the feed over home, Fade cross-fades the feed in.
@@ -53,7 +59,9 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         val enabled: Boolean,
         val night: Boolean,
         val colors: FeedColors,
-        val columns: Int,
+        val searchBar: Boolean,
+        val spacingDp: Int,
+        val radiusDp: Int,
         val searchKey: List<Any>,
     )
 
@@ -65,7 +73,6 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
     private var anim: ValueAnimator? = null
     /** Whether the feed covers enough of home to set the system bar tint. */
     private var barsOverFeed = false
-    private var rowsStale = true
 
     // Declared before init {} (which calls reloadSettings) so they are set when first used.
     // With gesture navigation the system Back gesture owns the left edge, so Edge swipe never
@@ -84,14 +91,13 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         container.visibility = View.GONE
         SystemBars.setExtraSurface(launcher) { config?.takeIf { barsOverFeed && it.enabled }?.colors?.wantsLightBars }
         reloadSettings()
-        // Ranked rows follow launches and installs; refresh lazily (when next shown) if hidden.
         scope.launch {
-            combine(app.usage.version, app.apps.apps, app.hiddenApps.hidden) { _, _, _ -> }.collect {
-                rowsStale = true
-                if (shown) refreshRows()
-            }
+            app.layout.items.map { all -> feedItems(all) }.distinctUntilChanged().collect { feedView?.bindWidgets(it) }
         }
     }
+
+    private fun feedItems(all: List<LayoutItem> = app.layout.items.value): List<LayoutItem> =
+        all.filter { it.container == Container.FEED }.sortedWith(compareBy({ it.cellX }, { it.id }))
 
     // ---- Settings / view lifecycle ----
 
@@ -102,7 +108,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             if (config?.enabled != false) {
                 close(false)
                 removeView()
-                config = Config(false, false, config?.colors ?: dummyColors(), 0, emptyList())
+                config = Config(false, false, config?.colors ?: dummyColors(), false, 0, 0, emptyList())
             }
             return
         }
@@ -111,17 +117,16 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         val next = Config(
             enabled = true,
             night = night,
-            colors = FeedColors.resolve(themed, prefs),
-            columns = prefs[Prefs.HOME_COLUMNS].coerceIn(3, 8),
+            colors = FeedColors.resolve(themed),
+            searchBar = prefs[Prefs.FEED_SEARCH_BAR],
+            spacingDp = prefs[Prefs.FEED_WIDGET_SPACING].coerceIn(0, 64),
+            // Hosted views take the radius when created, so a change rebuilds the page.
+            radiusDp = prefs[Prefs.HOME_WIDGET_RADIUS],
             searchKey = listOf(org.openlauncher.search.SearchBarStyler.styleFor(prefs, org.openlauncher.search.SearchBarStyler.Bar.FEED)),
         )
         val old = config
         config = next
-        if (old == next && feedView != null) {
-            rowsStale = true
-            if (shown) refreshRows()
-            return
-        }
+        if (old == next && feedView != null) return
         buildView(themed, next)
     }
 
@@ -144,24 +149,26 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         ViewCompat.setSystemGestureExclusionRects(root, rects)
     }
 
-    private fun dummyColors() = FeedColors(0, 0, CardStyle(0, 0, 0, 0), 0, 0, 0)
+    private fun dummyColors() = FeedColors(0, 0, 0, 0, 0, 0, 0, 0)
 
     private fun buildView(themed: android.content.Context, c: Config) {
         val keepProgress = _progress.value
         removeView()
-        val v = FeedView(themed, launcher, c.colors, c.columns)
+        val v = FeedView(themed, launcher, c.colors, c.searchBar, c.spacingDp, viewListener)
         container.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // A rebuilt page missed the window's last inset dispatch.
         ViewCompat.requestApplyInsets(v)
         feedView = v
-        rowsStale = true
+        v.bindWidgets(feedItems())
         applyProgress(keepProgress)
         if (barsOverFeed) SystemBars.apply(launcher)
-        if (shown) refreshContent()
     }
 
     private fun removeView() {
-        feedView?.let { container.removeView(it) }
+        feedView?.let {
+            it.endModes()
+            container.removeView(it)
+        }
         feedView = null
     }
 
@@ -174,23 +181,63 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         scope.cancel()
     }
 
-    // ---- Content ----
+    // ---- Widgets ----
 
-    private fun refreshContent() {
-        refreshRows()
-        feedView?.cards?.refresh()
+    private val viewListener = object : FeedView.Listener {
+        override fun onAddWidget() = showAddWidget()
+        override fun onWidgetLongPress(itemId: Long, anchor: View) {
+            val item = app.layout.get(itemId) ?: return
+            launcher.popup.showForWidget(item, anchor)
+        }
+        override fun onReordered(ids: List<Long>) = applyOrder(ids)
+        override fun onResized(itemId: Long, heightDp: Int) {
+            val item = app.layout.get(itemId) ?: return
+            if (WidgetExtras.feedHeightDp(item.extras) == heightDp) return
+            app.layout.update(item.copy(extras = WidgetExtras.withFeedHeight(item.extras, heightDp)))
+        }
     }
 
-    private fun refreshRows() {
-        val v = feedView ?: return
-        rowsStale = false
-        val cols = config?.columns ?: 5
-        v.bindApps(if (prefs[Prefs.FEED_FREQUENT_APPS]) FeedRows.frequentApps(launcher, cols) else emptyList())
-        val rows = if (prefs[Prefs.FEED_FREQUENT_SHORTCUTS]) prefs[Prefs.FEED_SHORTCUT_ROWS].coerceIn(0, 6) else 0
-        scope.launch {
-            val list = withContext(Dispatchers.IO) { FeedRows.suggestedShortcuts(launcher, rows * cols) }
-            if (feedView === v) v.bindShortcuts(list)
+    override fun showAddWidget() {
+        launcher.widgets.showPicker { info -> addWidget(info) }
+    }
+
+    private fun addWidget(info: android.appwidget.AppWidgetProviderInfo) {
+        val dm = launcher.resources.displayMetrics
+        val grid = GridMetrics.estimate(launcher)
+        val heightDp = FeedLayout.initialHeightDp(
+            targetCellHeight = if (android.os.Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0,
+            minHeightDp = (info.minHeight / dm.density).toInt(),
+            cellHeightDp = (grid.cellHeightPx / dm.density).toInt(),
+            maxDp = (dm.heightPixels * 0.9f / dm.density).toInt(),
+        )
+        val template = LayoutItem(
+            type = ItemType.WIDGET,
+            container = Container.FEED,
+            cellX = FeedLayout.nextOrder(feedItems().map { it.cellX }),
+            extras = WidgetExtras.withFeedHeight(null, heightDp),
+        )
+        launcher.widgets.bindWidget(info, template, GridMetrics.feedWidthDp(launcher), heightDp) { stored ->
+            // Show the new widget at the bottom of the page.
+            if (stored != null) feedView?.let { v -> v.post { v.scrollToWidget(stored.id) } }
         }
+    }
+
+    private fun applyOrder(ids: List<Long>) {
+        val byId = feedItems().associateBy { it.id }
+        val changed = ids.mapIndexedNotNull { i, id -> byId[id]?.takeIf { it.cellX != i }?.copy(cellX = i) }
+        app.layout.updateAll(changed)
+    }
+
+    override fun canMoveWidget(itemId: Long, delta: Int): Boolean = FeedLayout.canMove(feedItems().map { it.id }, itemId, delta)
+
+    override fun moveWidget(itemId: Long, delta: Int) {
+        val ids = feedItems().map { it.id }
+        if (!FeedLayout.canMove(ids, itemId, delta)) return
+        applyOrder(FeedLayout.move(ids, itemId, delta))
+    }
+
+    override fun startResize(itemId: Long) {
+        feedView?.startResize(itemId)
     }
 
     // ---- Progress / transitions ----
@@ -212,7 +259,6 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         }
         launcher.homeLayer.translationX = t.homeTranslationX
         container.visibility = if (value > 0f) View.VISIBLE else View.GONE
-        if (value > 0f && rowsStale && !shown) refreshRows()
         updateBars(value)
         _progress.value = value
         if (value >= 1f && !shown) onShown()
@@ -283,6 +329,10 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
 
     override fun onBackPressed(): Boolean {
         if (!isOpen) return false
+        if (feedView?.isResizing == true) {
+            feedView?.endResize()
+            return true
+        }
         close()
         return true
     }
@@ -295,14 +345,14 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
         if (c != null && c.enabled && FeedTheming.isNight(launcher, prefs) != c.night) {
             reloadSettings()
         }
-        refreshContent()
-        MediaSources.get(launcher).refresh()
-        if (prefs[Prefs.FEED_SHOW_KEYBOARD]) launcher.search.open()
+        // Show keyboard only applies with the feed's search bar.
+        if (prefs[Prefs.FEED_SHOW_KEYBOARD] && prefs[Prefs.FEED_SEARCH_BAR]) launcher.search.open()
     }
 
     override fun onHidden() {
         if (!shown) return
         shown = false
+        feedView?.endModes()
         feedView?.scrollToTop()
     }
 
@@ -331,7 +381,8 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
 
     /** Nothing (drawer, search, popup, folder, drag) is covering the open feed. */
     private fun feedIsTop(): Boolean = with(launcher) {
-        !drawer.isOpen && !search.isOpen && !popup.isShowing && !folders.isOpen && !drag.isDragging
+        !drawer.isOpen && !search.isOpen && !popup.isShowing && !folders.isOpen && !drag.isDragging &&
+            !widgets.isSheetShowing && feedView?.isBusy != true
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -354,6 +405,11 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!tracking) return false
+                // A long-press popup, widget drag or resize took over this gesture.
+                if (!dragging && closing && (launcher.popup.isShowing || feedView?.isBusy == true)) {
+                    tracking = false
+                    return false
+                }
                 velocity?.addMovement(ev)
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY

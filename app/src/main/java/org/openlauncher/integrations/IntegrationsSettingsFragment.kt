@@ -22,13 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openlauncher.R
-import org.openlauncher.feed.settings.SettingsRows
 import org.openlauncher.settings.framework.dp
 
 /**
  * Settings → Integrations: connect / disconnect Calendar (with Refresh) and Sesame shortcuts.
  * Open it from the settings app with `Screen(S.INTEGRATIONS, …, fragment = { IntegrationsSettingsFragment() })`
- * or stand-alone with FeedSettingsActivity.integrationsIntent(context).
+ * (Settings → Integrations).
  */
 class IntegrationsSettingsFragment : Fragment() {
 

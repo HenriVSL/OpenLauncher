@@ -11,14 +11,12 @@
     <string name="settings_folders_summary">Window and folder icon appearance</string>
     <string name="settings_search">Search</string>
     <string name="settings_search_summary">Search window, providers, search bars</string>
-    <string name="settings_cards">Cards</string>
-    <string name="settings_cards_summary">Card list and card conditions</string>
     <string name="settings_look_feel">Look &amp; feel</string>
     <string name="settings_look_feel_summary">Icon style, app animation, popup menu, notification bar</string>
     <string name="settings_gestures">Gestures &amp; inputs</string>
     <string name="settings_gestures_summary">Home button and gesture actions</string>
     <string name="settings_feed">Feed page</string>
-    <string name="settings_feed_summary">Feed page layout and behaviour</string>
+    <string name="settings_feed_summary">Widget page layout and behaviour</string>
     <string name="settings_integrations">Integrations</string>
     <string name="settings_integrations_summary">Shortcut sources from other apps</string>
     <string name="settings_badges">Notification badges</string>
@@ -242,7 +240,11 @@
     <!-- Feed -->
     <string name="settings_feed_show">Show before first page</string>
     <string name="settings_feed_show_summary">An optional page left of the first home page</string>
-    <string name="settings_feed_shortcut_rows">Suggested shortcuts rows</string>
+    <string name="settings_feed_search_bar">Search bar</string>
+    <string name="settings_feed_search_bar_summary">Show a search bar at the top of the feed</string>
+    <string name="settings_feed_show_keyboard_summary">Focus search when the feed opens</string>
+    <string name="settings_feed_widget_spacing">Widget spacing</string>
+    <string name="settings_feed_widget_radius_summary">%1$d dp, follows Home screen settings</string>
     <string name="settings_feed_theme">Theme</string>
     <string name="settings_feed_edge_swipe">Edge swipe</string>
     <string name="settings_feed_edge_swipe_summary">Swipe in from the left edge of any page to show the feed</string>

@@ -10,24 +10,15 @@ import org.openlauncher.theme.ThemeContexts
 import org.openlauncher.theme.ThemeModeLogic
 import org.openlauncher.theme.ThemeSurface
 
-/**
- * Colours of the feed page and of cards on any surface, from the theming engine (Style → Feed:
- * palette or custom surface / text / accent, and transparency).
- */
-data class CardStyle(
-    val text: Int,
-    val textSecondary: Int,
-    val accent: Int,
-    /** Card panel fill. */
-    val cardBackground: Int,
-    val cornerRadiusDp: Int = 20,
-)
-
+/** Colours of the feed page from the theming engine (Style → Feed and Style → Feed search bar). */
 data class FeedColors(
     /** Page background with Style → Feed transparency applied. */
     val background: Int,
-    val surfaceOpaque: Int,
-    val card: CardStyle,
+    val text: Int,
+    val textSecondary: Int,
+    val accent: Int,
+    /** Fill of the Add widget button. */
+    val buttonBackground: Int,
     val searchBarSurface: Int,
     val searchBarText: Int,
     val searchBarIcon: Int,
@@ -35,20 +26,18 @@ data class FeedColors(
     val wantsLightBars: Boolean = false,
 ) {
     companion object {
-        /**
-         * Feed colours from the theming engine (Style → Feed and Feed search bar; Feed → Theme is
-         * already applied to both). [themed] and [prefs] are kept for callers; only the engine is read.
-         */
-        fun resolve(themed: Context, @Suppress("UNUSED_PARAMETER") prefs: SharedPreferences): FeedColors {
+        /** Feed colours from the theming engine; Feed → Theme is already applied to [themed]. */
+        fun resolve(themed: Context): FeedColors {
             val state = LauncherTheme.get(themed).current()
             val c = state.colors(ThemeSurface.FEED)
             val bar = state.colors(ThemeSurface.SEARCHBAR_FEED)
-            // Cards stay readable over a see-through page.
-            val cardAlpha = maxOf(c.alpha, CARD_MIN_ALPHA)
             return FeedColors(
                 background = c.background,
-                surfaceOpaque = c.surface,
-                card = CardStyle(c.text, c.secondaryText, c.accent, ColorScience.withAlpha(c.container, cardAlpha)),
+                text = c.text,
+                textSecondary = c.secondaryText,
+                accent = c.accent,
+                // Stays readable over a see-through page.
+                buttonBackground = ColorScience.withAlpha(c.container, maxOf(c.alpha, BUTTON_MIN_ALPHA)),
                 searchBarSurface = bar.background,
                 searchBarText = bar.secondaryText,
                 searchBarIcon = bar.secondaryText,
@@ -56,13 +45,7 @@ data class FeedColors(
             )
         }
 
-        /** Card colours for another surface (e.g. [ThemeSurface.DRAWER]); the context is only used to reach the engine. */
-        fun cardStyleFor(context: Context, surface: ThemeSurface = ThemeSurface.DRAWER): CardStyle {
-            val c = LauncherTheme.get(context).colors(surface)
-            return CardStyle(text = c.text, textSecondary = c.secondaryText, accent = c.accent, cardBackground = c.container)
-        }
-
-        private const val CARD_MIN_ALPHA = 0xD9
+        private const val BUTTON_MIN_ALPHA = 0xD9
     }
 }
 

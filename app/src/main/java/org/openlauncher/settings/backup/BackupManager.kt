@@ -13,7 +13,6 @@ import org.openlauncher.data.get
 import org.openlauncher.data.UsageStore
 import org.openlauncher.actions.ActionLabels
 import org.openlauncher.drawer.DrawerGroupStore
-import org.openlauncher.feed.cards.CardRepository
 import org.openlauncher.integrations.IntegrationStore
 import org.openlauncher.icons.IconOverrides
 import org.openlauncher.model.AppKey
@@ -246,10 +245,10 @@ class BackupManager(context: Context) {
 
     companion object {
         /** Preference files besides the main settings file that backups and exports carry. */
-        // openlauncher_quickstart (first-run state) is deliberately not backed up.
+        // openlauncher_quickstart (first-run state) is deliberately not backed up. Backups from
+        // before 1.1 also carry "openlauncher_cards" (the removed feed cards); restore ignores it.
         val EXTRA_PREFS_FILES = listOf(
-            DrawerGroupStore.FILE, IconOverrides.FILE, ActionLabels.LABEL_FILE,
-            CardRepository.FILE, IntegrationStore.FILE,
+            DrawerGroupStore.FILE, IconOverrides.FILE, ActionLabels.LABEL_FILE, IntegrationStore.FILE,
         )
 
         /** Device-derived caches left out of backups (the calendar index holds event data and is rebuilt on Refresh). */

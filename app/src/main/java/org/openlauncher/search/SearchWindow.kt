@@ -56,9 +56,6 @@ import org.openlauncher.data.SearchMode
 import org.openlauncher.data.WebSuggestions
 import org.openlauncher.data.get
 import org.openlauncher.data.set
-import org.openlauncher.feed.FeedColors
-import org.openlauncher.feed.cards.CardSurface
-import org.openlauncher.feed.cards.CardsHost
 import org.openlauncher.integrations.IntegrationResult
 import org.openlauncher.integrations.IntegrationSearchSource
 import org.openlauncher.model.AppInfo
@@ -137,8 +134,6 @@ internal class SearchWindow(
     private val sProviders = section()
     private val sRecent = section()
     private val sWeb = section()
-    /** Cards with "Search" among their surfaces; shown while the query is empty. */
-    private val cards = CardsHost(launcher, CardSurface.SEARCH, FeedColors.cardStyleFor(launcher))
     private val integrations = IntegrationSearchSource.get(launcher)
 
     // ---- state ----
@@ -230,9 +225,6 @@ internal class SearchWindow(
 
         results.orientation = LinearLayout.VERTICAL
         results.setPadding(0, ui.dp(4), 0, ui.dp(16))
-        results.addView(cards.view, ui.matchParentWidth().apply {
-            leftMargin = ui.dp(12); rightMargin = ui.dp(12); topMargin = ui.dp(8)
-        })
         for (s in listOf(sTopHit, sApps, sFolders, sContacts, sShortcuts, sIntegrations, sMicro, sProviders, sRecent, sWeb)) {
             results.addView(s, ui.matchParentWidth())
         }
@@ -354,7 +346,6 @@ internal class SearchWindow(
         contactsJob?.cancel()
         integrationsJob?.cancel()
         webJob?.cancel()
-        cards.view.visibility = if (text.isBlank()) View.VISIBLE else View.GONE
 
         if (text.isBlank()) {
             showEmptyState()

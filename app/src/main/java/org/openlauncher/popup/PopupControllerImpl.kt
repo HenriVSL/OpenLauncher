@@ -190,6 +190,7 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
 
     override fun showForWidget(item: LayoutItem, anchor: View) {
         if (item.type == ItemType.SEARCH_WIDGET) return showForSearchBar(item, anchor)
+        if (item.container == org.openlauncher.model.Container.FEED) return showForFeedWidget(item, anchor)
         val provider = if (item.type == ItemType.WIDGET && item.appWidgetId >= 0) {
             runCatching { AppWidgetManager.getInstance(launcher).getAppWidgetInfo(item.appWidgetId)?.provider }.getOrNull()
         } else null
@@ -211,6 +212,38 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
                     PopupAction.REMOVE -> UndoBar.remove(launcher, item)
                     PopupAction.PADDING -> launcher.widgets.setWidgetPadding(item, !padded)
                     PopupAction.RESIZE -> launcher.home.startResize(item.id)
+                    else -> {}
+                }
+            }
+        }
+        show(anchor, null, emptyList(), entries, emptyList())
+    }
+
+    private fun showForFeedWidget(item: LayoutItem, anchor: View) {
+        val provider = if (item.appWidgetId >= 0) {
+            runCatching { AppWidgetManager.getInstance(launcher).getAppWidgetInfo(item.appWidgetId)?.provider }.getOrNull()
+        } else null
+        val pkg = provider?.packageName ?: item.appKey?.component?.packageName
+        val padded = launcher.widgets.isPaddingEnabled(item)
+        val feed = launcher.feed
+        val spec = PopupMenuModel.applyLock(
+            PopupMenuModel.forFeedWidget(
+                canMoveUp = feed.canMoveWidget(item.id, -1), canMoveDown = feed.canMoveWidget(item.id, 1),
+                canReconfigure = launcher.widgets.canReconfigure(item), hasApp = pkg != null,
+            ),
+            locked,
+        )
+        val entries = spec.textList.map { a ->
+            val labelRes = if (a == PopupAction.PADDING) (if (padded) R.string.popup_padding_on else R.string.popup_padding_off) else null
+            entry(a, labelRes) {
+                when (a) {
+                    PopupAction.REMOVE -> UndoBar.remove(launcher, item)
+                    PopupAction.RESIZE -> feed.startResize(item.id)
+                    PopupAction.MOVE_UP -> feed.moveWidget(item.id, -1)
+                    PopupAction.MOVE_DOWN -> feed.moveWidget(item.id, 1)
+                    PopupAction.PADDING -> launcher.widgets.setWidgetPadding(item, !padded)
+                    PopupAction.APP_INFO -> pkg?.let { openPackageDetails(it) }
+                    PopupAction.RECONFIGURE -> launcher.widgets.reconfigure(item)
                     else -> {}
                 }
             }
@@ -310,6 +343,9 @@ class PopupControllerImpl(private val launcher: Launcher) : PopupController {
             PopupAction.RESIZE -> R.string.popup_resize to R.drawable.popup_ic_edit
             PopupAction.REPLACE -> R.string.popup_replace to R.drawable.popup_ic_widgets
             PopupAction.WIDGET_SETTINGS -> R.string.popup_widget_settings to R.drawable.popup_ic_edit
+            PopupAction.MOVE_UP -> R.string.popup_move_up to R.drawable.popup_ic_move_up
+            PopupAction.MOVE_DOWN -> R.string.popup_move_down to R.drawable.popup_ic_move_down
+            PopupAction.RECONFIGURE -> R.string.popup_reconfigure to R.drawable.popup_ic_edit
         }
     }
 }

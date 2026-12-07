@@ -50,9 +50,16 @@ import kotlin.math.min
  * The widget sheet shown at the bottom of edit mode: a draggable Material bottom sheet (drag the
  * handle up for full screen) with a search field and one expandable row per app.
  * Long-pressing a preview starts a home drag with a [DragPayload.Widget] or [DragPayload.BuiltIn].
+ *
+ * With [onPick] set it is the feed's widget picker instead: app widgets only (no built-in items or
+ * shortcuts), and tapping a preview hands its provider to [onPick].
  */
 @SuppressLint("ViewConstructor")
-class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineScope) {
+class WidgetSheet(
+    private val launcher: Launcher,
+    private val scope: CoroutineScope,
+    private val onPick: ((android.appwidget.AppWidgetProviderInfo) -> Unit)? = null,
+) {
 
     private val ctx = launcher
     private val dp = ctx.resources.displayMetrics.density
@@ -111,7 +118,7 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
             setPadding(24.dp(), 4.dp(), 16.dp(), 8.dp())
         }
         header.addView(TextView(ctx).apply {
-            setText(R.string.widgets_sheet_title)
+            setText(if (onPick != null) R.string.widgets_picker_title else R.string.widgets_sheet_title)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             setTextColor(colorOnSurface)
         }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
@@ -215,8 +222,9 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
             // Start below the screen, then animate up to the peek height.
             behavior.isHideable = true
             behavior.state = BottomSheetBehavior.STATE_HIDDEN
+            val target = if (onPick != null) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
             root.doOnLayout {
-                root.post { if (!hiding) behavior.state = BottomSheetBehavior.STATE_COLLAPSED }
+                root.post { if (!hiding) behavior.state = target }
             }
         }
         ViewCompat.requestApplyInsets(root)
@@ -256,7 +264,11 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
         loadJob?.cancel()
         loadJob = scope.launch {
             val loaded = withContext(Dispatchers.Default) { runCatching { WidgetCatalog(ctx).load() }.getOrDefault(emptyList()) }
-            groups = loaded
+            groups = if (onPick == null) loaded else loaded.mapNotNull { g ->
+                if (g.key == WidgetCatalog.BUILT_IN_KEY) return@mapNotNull null
+                val widgets = g.entries.filterIsInstance<SheetEntry.Provider>()
+                if (widgets.isEmpty()) null else SheetGroup(g.key, g.label, g.icon, widgets)
+            }
             applyFilter()
         }
     }
@@ -396,6 +408,11 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
                 lastRawX = ev.rawX; lastRawY = ev.rawY
             }
             false
+        }
+        if (onPick != null) {
+            box.isLongClickable = false
+            box.setOnClickListener { if (!hiding) (entry as? SheetEntry.Provider)?.let { onPick.invoke(it.info) } }
+            return card
         }
         box.setOnClickListener { Toast.makeText(ctx, R.string.widgets_hold_to_place, Toast.LENGTH_SHORT).show() }
         box.setOnLongClickListener { v ->

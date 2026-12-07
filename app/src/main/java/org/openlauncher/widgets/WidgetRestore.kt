@@ -62,7 +62,7 @@ object WidgetRestore {
             if (info != null && !needsConfigure) {
                 val id = runCatching { host.allocateAppWidgetId() }.getOrDefault(-1)
                 if (id >= 0) {
-                    val options = GridMetrics.sizeOptions(context, item.spanX, item.spanY)
+                    val options = GridMetrics.optionsFor(context, item)
                     val bound = runCatching { awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, options) }.getOrDefault(false)
                     if (bound) newId = id else runCatching { host.deleteAppWidgetId(id) }
                 }

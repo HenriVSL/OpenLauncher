@@ -5,8 +5,8 @@ import android.view.View
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The feed page (DESIGN.md → Feed page): an optional page left of the first home page with a
- * search bar, frequently used apps, suggested shortcut rows and cards.
+ * The feed page (DESIGN.md → Feed page): an optional page left of the first home page holding a
+ * vertical column of app widgets, with an optional search bar on top.
  *
  * [FeedControllerImpl] hosts the page itself in a layer above home and drives the swipe:
  *  - from page 0 a rightward swipe pulls the feed in ("Show before first page");
@@ -49,6 +49,14 @@ interface FeedController {
     /** Called by the host when the feed became fully visible / fully hidden (also invoked internally). */
     fun onShown()
     fun onHidden()
+
+    /** Add widget: the widget picker; the chosen widget is bound and appended to the feed. */
+    fun showAddWidget()
+    /** Whether the feed widget [itemId] can move by [delta] (−1 up, +1 down). */
+    fun canMoveWidget(itemId: Long, delta: Int): Boolean
+    fun moveWidget(itemId: Long, delta: Int)
+    /** Shows the resize frame (bottom handle) on the feed widget [itemId]. */
+    fun startResize(itemId: Long)
 
     fun destroy()
 }

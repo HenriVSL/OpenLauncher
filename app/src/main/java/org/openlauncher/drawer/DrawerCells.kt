@@ -220,23 +220,6 @@ class DrawerCells(private val context: Context, private val callbacks: DrawerCal
         }
     }
 
-    // ---- Cards ----
-
-    /** The drawer's CardsHost view; moved into whichever slot is bound (slots may be recreated). */
-    var cardsView: View? = null
-
-    fun newCardsSlot(): android.widget.FrameLayout = android.widget.FrameLayout(context).apply {
-        setPadding(dp(12), dp(4), dp(12), dp(4))
-        layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-    }
-
-    fun bindCards(slot: android.widget.FrameLayout) {
-        val v = cardsView ?: return
-        if (v.parent === slot) return
-        (v.parent as? ViewGroup)?.removeView(v)
-        slot.addView(v, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-    }
-
     // ---- Divider ----
 
     fun newDivider(): View = View(context).apply {

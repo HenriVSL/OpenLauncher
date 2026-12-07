@@ -1,4 +1,4 @@
-package org.openlauncher.feed.settings
+package org.openlauncher.integrations
 
 import android.content.Context
 import android.content.res.ColorStateList

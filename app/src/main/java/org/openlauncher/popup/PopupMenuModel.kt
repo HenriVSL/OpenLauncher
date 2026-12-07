@@ -9,6 +9,8 @@ enum class PopupAction {
     SELECT_APPS, SORT,
     // Widget
     CUSTOM_COLOR, PADDING, RESIZE,
+    // Feed widget
+    MOVE_UP, MOVE_DOWN, RECONFIGURE,
     // Desktop search bar
     REPLACE, WIDGET_SETTINGS,
 }
@@ -89,6 +91,19 @@ object PopupMenuModel {
     fun forWidget(canResize: Boolean): PopupSpec = PopupSpec(
         emptyList(),
         listOfNotNull(PopupAction.CUSTOM_COLOR, PopupAction.APP_INFO, PopupAction.REMOVE, PopupAction.PADDING, PopupAction.RESIZE.takeIf { canResize }),
+    )
+
+    /**
+     * Widget on the feed page (DESIGN.md → Feed page): Remove, Resize, Move up / Move down (where
+     * there is room), Padding, App info and Reconfigure (only when the provider supports it).
+     */
+    fun forFeedWidget(canMoveUp: Boolean, canMoveDown: Boolean, canReconfigure: Boolean, hasApp: Boolean = true): PopupSpec = PopupSpec(
+        emptyList(),
+        listOfNotNull(
+            PopupAction.REMOVE, PopupAction.RESIZE,
+            PopupAction.MOVE_UP.takeIf { canMoveUp }, PopupAction.MOVE_DOWN.takeIf { canMoveDown },
+            PopupAction.PADDING, PopupAction.APP_INFO.takeIf { hasApp }, PopupAction.RECONFIGURE.takeIf { canReconfigure },
+        ),
     )
 
     /**

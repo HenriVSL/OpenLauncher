@@ -140,6 +140,17 @@ interface WidgetController {
      * configure flows; [onResult] gets the stored item, or null when the user cancelled.
      */
     fun bindDroppedWidget(info: AppWidgetProviderInfo, placement: LayoutItem, onResult: (LayoutItem?) -> Unit)
+    /**
+     * Like [bindDroppedWidget] for an item outside the grid (the feed): [template]'s container,
+     * order (cellX) and extras are kept, and the provider is told [widthDp]×[heightDp].
+     */
+    fun bindWidget(info: AppWidgetProviderInfo, template: LayoutItem, widthDp: Int, heightDp: Int, onResult: (LayoutItem?) -> Unit)
+    /** The widget picker (searchable, grouped by app, tap to choose) used by the feed's Add widget. */
+    fun showPicker(onPick: (AppWidgetProviderInfo) -> Unit)
+    /** Whether the widget's provider can be reconfigured after placing (Android 9+ RECONFIGURABLE). */
+    fun canReconfigure(item: LayoutItem): Boolean
+    /** Opens the provider's configuration activity for a placed widget; cancelling keeps the widget. */
+    fun reconfigure(item: LayoutItem)
     fun deleteWidget(item: LayoutItem)
     /**
      * Creates and stores the item for a [DragPayload.BuiltIn] drop at [placement] (search bar,
