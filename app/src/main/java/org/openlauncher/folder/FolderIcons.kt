@@ -138,6 +138,14 @@ class FolderPreviewDrawable(private val icons: List<Drawable>, private val fs: F
 
 object FolderIcons {
 
+    /**
+     * A folder icon built from [icons] (the first [FolderMath.MAX_PREVIEW] are used) with the
+     * current Folder icon appearance settings. For folders that are not layout items, such as
+     * drawer folders.
+     */
+    fun drawableFor(context: Context, icons: List<Drawable>): Drawable =
+        FolderPreviewDrawable(icons.take(FolderMath.MAX_PREVIEW), FolderIconStyle.from(context))
+
     /** The folder's icon drawable: its custom icon if set, else the content preview. */
     fun previewDrawable(launcher: Launcher, folderId: Long): Drawable {
         val app = launcher.app

@@ -35,4 +35,32 @@ class DrawerCategoriesTest {
         )
         assertEquals(listOf("notes"), out.last().second.map { it.key })
     }
+
+    private val manifest = mapOf(
+        "chess" to ApplicationInfo.CATEGORY_GAME,
+        "cards" to ApplicationInfo.CATEGORY_GAME,
+        "bank" to ApplicationInfo.CATEGORY_UNDEFINED,
+        "notes" to ApplicationInfo.CATEGORY_PRODUCTIVITY,
+    )
+
+    private fun groups(m: DrawerCategories.Manual) =
+        DrawerCategories.group(manifest.keys.toList(), { it }, { manifest.getValue(it) }, m.overrides, m.excluded).toMap()
+
+    @Test fun selectionMovesCheckedInAndUncheckedOutOfAllCategoryFolders() {
+        val start = DrawerCategories.Manual(emptyMap(), emptySet())
+        val next = DrawerCategories.applySelection(DrawerCategory.GAMES, manifest, setOf("chess", "bank"), start)
+        val g = groups(next)
+        assertEquals(listOf("chess", "bank"), g[DrawerCategory.GAMES])
+        assertEquals(listOf("notes"), g[DrawerCategory.OTHER])
+        assertEquals(setOf("cards"), next.excluded)
+        // chess already declares Games: no redundant override.
+        assertEquals(mapOf("bank" to DrawerCategory.GAMES), next.overrides)
+    }
+
+    @Test fun selectingAnExcludedAppBringsItBack() {
+        val start = DrawerCategories.Manual(emptyMap(), setOf("notes"))
+        val next = DrawerCategories.applySelection(DrawerCategory.FINANCE, manifest, setOf("notes"), start)
+        assertEquals(emptySet<String>(), next.excluded)
+        assertEquals(listOf("notes"), groups(next)[DrawerCategory.FINANCE])
+    }
 }

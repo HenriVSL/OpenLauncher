@@ -243,12 +243,13 @@ class EditShortcutDialog(private val launcher: Launcher) {
 
     /**
      * Drawer Edit dialog: a checklist of the drawer groups (tabs and folders) the app belongs to,
-     * plus New group to create one containing it right away.
+     * plus New group to add one containing it (created when the dialog is saved).
      */
     private fun groupsChecklist(content: LinearLayout, key: AppKey): GroupEdits {
         val store = DrawerGroupStore.get(launcher)
         val member = key.flatten()
         val wanted = HashMap<String, Boolean>()
+        val pendingGroups = ArrayList<DrawerGroup>()
         content.addView(TextView(ui).apply {
             setText(R.string.popup_edit_groups)
             setTextColor(style.onSurface)
@@ -281,13 +282,25 @@ class EditShortcutDialog(private val launcher: Launcher) {
                     })
                     .setPositiveButton(R.string.popup_save) { _, _ ->
                         val name = field.text?.toString()?.trim().orEmpty()
-                        if (name.isNotEmpty()) addRow(store.create(name, DrawerGroup.Kind.FOLDER, listOf(member)), true)
+                        // Created on the Edit dialog's Save, so Cancel leaves no empty group behind.
+                        if (name.isNotEmpty()) {
+                            val g = DrawerGroup("new:${pendingGroups.size}", name, DrawerGroup.Kind.FOLDER, emptyList())
+                            pendingGroups += g
+                            wanted[g.id] = true
+                            addRow(g, true)
+                        }
                     }
                     .setNegativeButton(R.string.popup_cancel, null)
                     .show()
             }
         })
-        return GroupEdits { wanted.forEach { (id, c) -> store.setMembership(key, id, c) } }
+        return GroupEdits {
+            val pending = pendingGroups.associateBy { it.id }
+            wanted.forEach { (id, c) ->
+                val p = pending[id]
+                if (p == null) store.setMembership(key, id, c) else if (c) store.create(p.name, p.kind, listOf(member))
+            }
+        }
     }
 
     private fun dialog(titleRes: Int, content: LinearLayout, onSave: () -> Unit) {

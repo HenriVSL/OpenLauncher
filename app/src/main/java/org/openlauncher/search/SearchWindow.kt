@@ -580,8 +580,7 @@ internal class SearchWindow(
         sFolders.addView(ui.header(launcher.getString(R.string.search_section_folders)))
         val cells = folders.take(columns).map { r ->
             val f = r.item
-            val icons = app.layout.folderContents(f.id).take(4).map { ui.fresh(app.icons.getForItem(it)) }
-            val cell = iconCell(FolderPreviewDrawable(icons, ui.containerHighest), SearchUi.bold(f.title.orEmpty(), r.match.indices))
+            val cell = iconCell(org.openlauncher.folder.FolderIcons.previewDrawable(launcher, f.id), SearchUi.bold(f.title.orEmpty(), r.match.indices))
             cell.setOnClickListener {
                 hideKeyboard()
                 launcher.folders.open(f, cell)

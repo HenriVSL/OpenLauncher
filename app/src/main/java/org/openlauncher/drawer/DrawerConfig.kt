@@ -10,8 +10,8 @@ import org.openlauncher.data.get
 
 /** Drawer settings that are not in the shared Prefs object. */
 object DrawerExtraPrefs {
-    /** Show the default category folders (Entertainment, Games, ...) in the drawer. */
-    val DRAWER_CATEGORY_FOLDERS = BoolPref("drawer_category_folders", false)
+    /** Show the default category folders (Entertainment, Games, ...) in the drawer (DESIGN.md: on). */
+    val DRAWER_CATEGORY_FOLDERS = BoolPref("drawer_category_folders", true)
 }
 
 /** Snapshot of every setting the drawer reads; compared on reloadSettings() to skip no-op rebuilds. */

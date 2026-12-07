@@ -14,6 +14,14 @@ data class DrawerGroup(val id: String, val name: String, val kind: Kind, val mem
 }
 
 /**
+ * Per-folder look for drawer folders, keyed by [DrawerFolder.id] (a group id or "cat:NAME"):
+ * a custom icon reference (Edit dialog), and for category folders a custom name and Remove.
+ */
+data class DrawerFolderMeta(val name: String? = null, val icon: String? = null, val hidden: Boolean = false) {
+    val isEmpty: Boolean get() = name == null && icon == null && !hidden
+}
+
+/**
  * Drawer groups and manual category overrides, stored as JSON in the drawer's own
  * SharedPreferences file (the layout database is for the home screen only).
  *
@@ -30,6 +38,13 @@ class DrawerGroupStore private constructor(context: Context) {
     /** Manual category per app ([AppKey.flatten] → category), overriding the manifest category. */
     val categoryOverrides: StateFlow<Map<String, DrawerCategory>> = _overrides
 
+    private val _excluded = MutableStateFlow<Set<String>>(emptySet())
+    /** Apps taken out of every category folder by Select apps (they stay in the drawer list). */
+    val categoryExcluded: StateFlow<Set<String>> = _excluded
+
+    private val _meta = MutableStateFlow<Map<String, DrawerFolderMeta>>(emptyMap())
+    val folderMeta: StateFlow<Map<String, DrawerFolderMeta>> = _meta
+
     init { load() }
 
     fun create(name: String, kind: DrawerGroup.Kind, members: List<String> = emptyList()): DrawerGroup {
@@ -40,7 +55,10 @@ class DrawerGroupStore private constructor(context: Context) {
 
     fun rename(id: String, name: String) = commit(_groups.value.map { if (it.id == id) it.copy(name = name) else it })
 
-    fun delete(id: String) = commit(_groups.value.filterNot { it.id == id })
+    fun delete(id: String) {
+        if (id in _meta.value) _meta.value = _meta.value - id
+        commit(_groups.value.filterNot { it.id == id })
+    }
 
     fun reorder(ids: List<String>) = commit(_groups.value.sortedBy { g -> ids.indexOf(g.id).let { if (it < 0) Int.MAX_VALUE else it } })
 
@@ -62,6 +80,25 @@ class DrawerGroupStore private constructor(context: Context) {
         val next = _overrides.value.toMutableMap()
         if (category == null) next.remove(app.flatten()) else next[app.flatten()] = category
         _overrides.value = next
+        save()
+    }
+
+    /** Replaces the manual category state at once (category folder Select apps). */
+    fun setCategoryManual(manual: DrawerCategories.Manual) {
+        _overrides.value = manual.overrides
+        _excluded.value = manual.excluded
+        save()
+    }
+
+    fun setFolderMeta(folderId: String, meta: DrawerFolderMeta) {
+        _meta.value = if (meta.isEmpty) _meta.value - folderId else _meta.value + (folderId to meta)
+        save()
+    }
+
+    /** Brings back removed category folders (when category folders are switched back on). */
+    fun showHiddenCategories() {
+        if (_meta.value.values.none { it.hidden }) return
+        _meta.value = _meta.value.mapValues { it.value.copy(hidden = false) }.filterValues { !it.isEmpty }
         save()
     }
 
@@ -91,8 +128,23 @@ class DrawerGroupStore private constructor(context: Context) {
             o.optJSONObject("overrides")?.let { obj ->
                 obj.keys().forEach { k -> runCatching { DrawerCategory.valueOf(obj.getString(k)) }.getOrNull()?.let { ov[k] = it } }
             }
+            val ex = o.optJSONArray("excluded")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty()
+            val meta = HashMap<String, DrawerFolderMeta>()
+            o.optJSONObject("folders")?.let { obj ->
+                obj.keys().forEach { k ->
+                    val f = obj.optJSONObject(k) ?: return@forEach
+                    val m = DrawerFolderMeta(
+                        name = f.optString("name").takeIf { f.has("name") },
+                        icon = f.optString("icon").takeIf { f.has("icon") },
+                        hidden = f.optBoolean("hidden"),
+                    )
+                    if (!m.isEmpty) meta[k] = m
+                }
+            }
             _groups.value = list
             _overrides.value = ov
+            _excluded.value = ex
+            _meta.value = meta
         }
     }
 
@@ -103,7 +155,17 @@ class DrawerGroupStore private constructor(context: Context) {
         }
         val ov = JSONObject()
         _overrides.value.forEach { (k, v) -> ov.put(k, v.name) }
-        sp.edit().putString(KEY, JSONObject().put("version", 1).put("groups", arr).put("overrides", ov).toString()).apply()
+        val folders = JSONObject()
+        _meta.value.forEach { (k, m) ->
+            val f = JSONObject()
+            m.name?.let { f.put("name", it) }
+            m.icon?.let { f.put("icon", it) }
+            if (m.hidden) f.put("hidden", true)
+            folders.put(k, f)
+        }
+        val o = JSONObject().put("version", 1).put("groups", arr).put("overrides", ov)
+            .put("excluded", JSONArray(_excluded.value.toList())).put("folders", folders)
+        sp.edit().putString(KEY, o.toString()).apply()
     }
 
     companion object {

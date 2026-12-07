@@ -190,7 +190,7 @@ object SettingsTabScreens {
 
     private fun ScreenScope.folders() {
         header(R.string.settings_folder_window)
-        val preview = add(IconPreviewRow(Prefs.FOLDER_ICON_SIZE, Prefs.FOLDER_LABELS, matchPref = Prefs.HOME_ICON_SIZE))
+        val preview = add(FolderPreviewRow())
         percent(Prefs.FOLDER_ICON_SIZE, R.string.settings_icon_size, 50, 200, matchPref = Prefs.HOME_ICON_SIZE).onLive = preview::setLive
         switch(Prefs.FOLDER_LABELS, R.string.settings_label)
         nav(R.string.settings_colors, S.STYLE_PREFIX + StyleSurface.FOLDER.key)

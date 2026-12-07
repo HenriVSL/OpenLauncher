@@ -40,11 +40,21 @@ class FolderControllerImpl(private val launcher: Launcher) : FolderController {
     }
 
     override fun open(folder: LayoutItem, anchor: View) {
+        openSource(LayoutFolderSource(launcher, folder.id), anchor)
+    }
+
+    /**
+     * Opens a folder window for any [FolderSource] (drawer folders use this), so Back, Home and
+     * the system-bar tint treat it like any other open folder.
+     */
+    fun openSource(source: FolderSource, anchor: View?): FolderWindow {
         window?.close(animate = false)
         launcher.popup.dismiss()
-        val w = FolderWindow(launcher, folder, anchor) { window = null }
+        lateinit var w: FolderWindow
+        w = FolderWindow(launcher, source, anchor) { if (window === w) window = null }
         window = w
         w.show()
+        return w
     }
 
     override fun close(animate: Boolean) {

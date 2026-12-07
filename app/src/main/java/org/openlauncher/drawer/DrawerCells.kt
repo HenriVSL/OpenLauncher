@@ -19,6 +19,8 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import org.openlauncher.R
 import org.openlauncher.app
+import org.openlauncher.folder.FolderIcons
+import org.openlauncher.folder.FolderMath
 import org.openlauncher.model.AppInfo
 import org.openlauncher.notifications.BadgeBinder
 import org.openlauncher.ui.IconView
@@ -29,6 +31,8 @@ interface DrawerCallbacks {
     /** [anchor] is the view to anchor a popup at, [visual] the view to drag. */
     fun onAppLongClick(app: AppInfo, anchor: View, visual: View): Boolean
     fun onFolderClick(folder: DrawerFolder, view: View)
+    /** Folder popup: Remove, Select apps, Sort, Edit. */
+    fun onFolderLongClick(folder: DrawerFolder, view: View): Boolean
     fun onChipClick(chip: ShortcutChip, view: View)
     fun onSearchEverywhere()
     /** Observes icon touches to turn long-press + move into a drag; must not consume events. */
@@ -59,7 +63,7 @@ class DrawerCells(private val context: Context, private val callbacks: DrawerCal
     private val longClick = View.OnLongClickListener { v ->
         when (val t = v.tag) {
             is AppInfo -> callbacks.onAppLongClick(t, v, visualOf(v))
-            is DrawerFolder -> true // no popup for drawer folders; swallow so no click follows
+            is DrawerFolder -> callbacks.onFolderLongClick(t, v)
             else -> false
         }
     }
@@ -93,8 +97,10 @@ class DrawerCells(private val context: Context, private val callbacks: DrawerCal
         BadgeBinder.bind(v, app.key)
     }
 
+    /** Custom icon from the Edit dialog, else the same preview as desktop folders (Folder icon settings). */
     fun folderIcon(folder: DrawerFolder): Drawable =
-        FolderPreviewDrawable(folder.apps.take(4).map { icons.get(it.key) }, colors.field)
+        folder.icon?.let { icons.resolveRef(it) }
+            ?: FolderIcons.drawableFor(context, folder.apps.take(FolderMath.MAX_PREVIEW).map { icons.get(it.key) })
 
     fun bindFolder(v: IconView, folder: DrawerFolder) {
         BadgeBinder.unbind(v)
