@@ -180,9 +180,15 @@ class FeedView(context: Context, private val launcher: Launcher, val colors: Fee
         cells.chunked(columns).forEach { rowCells ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (i in 0 until columns) {
-                val v = rowCells.getOrNull(i) ?: View(context)
-                v.setPadding(0, px(8), 0, px(8))
-                row.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                val cell = rowCells.getOrNull(i)
+                if (cell == null) {
+                    // Zero-height filler: a WRAP_CONTENT View takes all the height the fill-viewport
+                    // pass offers and pushed the cards and footer off screen.
+                    row.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+                    continue
+                }
+                cell.setPadding(0, px(8), 0, px(8))
+                row.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }
             target.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }

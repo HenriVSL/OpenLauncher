@@ -221,7 +221,12 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             addListener(object : AnimatorListenerAdapter() {
                 var cancelled = false
                 override fun onAnimationCancel(animation: Animator) { cancelled = true }
-                override fun onAnimationEnd(animation: Animator) { if (!cancelled) applyProgress(target) }
+                override fun onAnimationEnd(animation: Animator) {
+                    // A finished animator must not linger in [anim]: the swipe-in tracker and
+                    // toggle() treat a non-null [anim] as "still animating" and ignore input.
+                    if (anim === animation) anim = null
+                    if (!cancelled) applyProgress(target)
+                }
             })
             start()
         }
