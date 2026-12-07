@@ -30,8 +30,20 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
     /** Whether icon labels fit is computed with a label line. */
     var labelsShown = true
 
-    val cellWidth: Float get() = (width - paddingLeft - paddingRight).toFloat() / columns
-    val cellHeight: Float get() = (height - paddingTop - paddingBottom).toFloat() / rows
+    /**
+     * Lays the grid out transposed: the dock as a vertical column in landscape. Rects keep their
+     * logical coordinates (dock slot = ux); only drawing and hit testing swap the axes.
+     */
+    var vertical = false
+        set(value) { if (field != value) { field = value; requestLayout() } }
+
+    private val shownColumns: Int get() = if (vertical) rows else columns
+    private val shownRows: Int get() = if (vertical) columns else rows
+
+    val cellWidth: Float get() = (width - paddingLeft - paddingRight).toFloat() / shownColumns
+    val cellHeight: Float get() = (height - paddingTop - paddingBottom).toFloat() / shownRows
+
+    private fun shown(r: GridRect) = if (vertical) GridRect(r.uy, r.ux, r.spanY, r.spanX) else r
 
     private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -65,7 +77,8 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
     }
 
     /** Pixel bounds (in this view) of a grid rect. */
-    fun boundsOf(r: GridRect, out: Rect = Rect()): Rect {
+    fun boundsOf(logical: GridRect, out: Rect = Rect()): Rect {
+        val r = shown(logical)
         val uw = cellWidth / 2f
         val uh = cellHeight / 2f
         out.set(
@@ -78,6 +91,9 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
     /** Local point -> fractional unit coordinates. */
     fun unitX(x: Float) = (x - paddingLeft) / (cellWidth / 2f)
     fun unitY(y: Float) = (y - paddingTop) / (cellHeight / 2f)
+
+    /** Unit coordinate along a single-row grid's slots (the dock), whichever way it is shown. */
+    fun slotUnit(x: Float, y: Float) = if (vertical) unitY(y) else unitX(x)
 
     /** Largest icon size (px) that fits a cell, label included when shown. */
     fun maxIconPx(): Int {
@@ -111,14 +127,15 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
-        val cw = (w - paddingLeft - paddingRight).toFloat() / columns
-        val ch = (h - paddingTop - paddingBottom).toFloat() / rows
+        val cw = (w - paddingLeft - paddingRight).toFloat() / shownColumns
+        val ch = (h - paddingTop - paddingBottom).toFloat() / shownRows
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.visibility == GONE) continue
             val lp = c.layoutParams as LayoutParams
-            val sw = (cw * lp.rect.spanX).toInt().coerceAtLeast(0)
-            val sh = (ch * lp.rect.spanY).toInt().coerceAtLeast(0)
+            val r = shown(lp.rect)
+            val sw = (cw * r.spanX).toInt().coerceAtLeast(0)
+            val sh = (ch * r.spanY).toInt().coerceAtLeast(0)
             if (lp.isIcon) {
                 c.measure(MeasureSpec.makeMeasureSpec(sw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(sh, MeasureSpec.AT_MOST))
             } else {
@@ -147,6 +164,118 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
                 c.layout(box.left, box.top, box.left + c.measuredWidth, box.top + c.measuredHeight)
             }
         }
+        settleHolds()
+    }
+
+    // ---- Reorder preview: items pushed aside while dragging ----
+
+    /** Where shifted children are drawn (logical rects); they keep their own layout until committed. */
+    private val shifts = HashMap<View, GridRect>()
+    private var shiftAnim: android.animation.ValueAnimator? = null
+    private val tmpA = Rect()
+    private val tmpB = Rect()
+
+    private fun offsetFor(v: View, target: GridRect?): Pair<Float, Float> {
+        val lp = v.layoutParams as? LayoutParams ?: return 0f to 0f
+        if (target == null || target == lp.rect) return 0f to 0f
+        boundsOf(lp.rect, tmpA)
+        boundsOf(target, tmpB)
+        return (tmpB.left - tmpA.left).toFloat() to (tmpB.top - tmpA.top).toFloat()
+    }
+
+    /**
+     * Shows children at other rects (pushed aside by a drag) by translating them; every child not
+     * in [targets] returns to its own place. Animated unless [animate] is false.
+     */
+    fun previewShifts(targets: Map<View, GridRect>, animate: Boolean) {
+        shiftAnim?.cancel()
+        val affected = (shifts.keys + targets.keys).filter { it.parent === this }
+        shifts.clear()
+        shifts.putAll(targets)
+        affected.forEach { it.animate().cancel() }
+        val from = affected.associateWith { it.translationX to it.translationY }
+        val to = affected.associateWith { offsetFor(it, targets[it]) }
+        if (!animate) {
+            for (v in affected) { v.translationX = to.getValue(v).first; v.translationY = to.getValue(v).second }
+            return
+        }
+        shiftAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 180
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { a ->
+                val f = a.animatedValue as Float
+                for (v in affected) {
+                    val (fx, fy) = from.getValue(v)
+                    val (tx, ty) = to.getValue(v)
+                    v.translationX = fx + (tx - fx) * f
+                    v.translationY = fy + (ty - fy) * f
+                }
+            }
+            start()
+        }
+    }
+
+    /**
+     * Children moved by a committed drop: where they were drawn just before and the rect they had.
+     * When the layout gives them a new rect they slide from that old spot instead of jumping.
+     */
+    private class Hold(val x: Float, val y: Float, val rect: GridRect)
+    private val holds = HashMap<View, Hold>()
+    private var holdsAnimate = true
+    private val releaseHolds = Runnable {
+        for (v in holds.keys) slideHome(v, holdsAnimate)
+        holds.clear()
+    }
+
+    /**
+     * Call right before the layout of [views] changes (a drop committing a reorder): each keeps its
+     * current on-screen spot (including any push-aside shift) until relaid out, then slides into
+     * its new cell. Pending shifts of other children are dropped.
+     */
+    fun holdForRelayout(views: Collection<View>, animate: Boolean) {
+        shiftAnim?.cancel()
+        shiftAnim = null
+        val held = views.filter { it.parent === this }.toSet()
+        for (v in shifts.keys) if (v !in held) slideHome(v, animate)
+        shifts.clear()
+        for (v in held) {
+            val lp = v.layoutParams as? LayoutParams ?: continue
+            holds[v] = Hold(v.left + v.translationX, v.top + v.translationY, lp.rect)
+        }
+        holdsAnimate = animate
+        removeCallbacks(releaseHolds)
+        // Safety net: if the layout never changes (failed write), let them go back.
+        postDelayed(releaseHolds, 800)
+    }
+
+    private fun slideHome(v: View, animate: Boolean) {
+        v.animate().cancel()
+        if (animate) v.animate().translationX(0f).translationY(0f).setDuration(180).start()
+        else { v.translationX = 0f; v.translationY = 0f }
+    }
+
+    private fun settleHolds() {
+        if (holds.isEmpty()) return
+        val it = holds.entries.iterator()
+        while (it.hasNext()) {
+            val (v, h) = it.next()
+            if (v.parent !== this) { it.remove(); continue }
+            if ((v.layoutParams as? LayoutParams)?.rect == h.rect) continue
+            it.remove()
+            v.animate().cancel()
+            v.translationX = h.x - v.left
+            v.translationY = h.y - v.top
+            slideHome(v, holdsAnimate)
+        }
+        if (holds.isEmpty()) removeCallbacks(releaseHolds)
+    }
+
+    override fun onViewRemoved(child: View) {
+        super.onViewRemoved(child)
+        val shifted = shifts.remove(child) != null
+        val held = holds.remove(child) != null
+        val wasMoved = shifted || held
+        if (wasMoved) { child.animate().cancel(); child.translationX = 0f; child.translationY = 0f }
     }
 
     override fun dispatchDraw(canvas: Canvas) {

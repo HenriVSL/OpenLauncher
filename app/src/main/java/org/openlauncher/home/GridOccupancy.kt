@@ -30,13 +30,23 @@ class GridOccupancy(val columns: Int, val rows: Int, val subgrid: Boolean = fals
     val unitCols = columns * 2
     val unitRows = rows * 2
     private val owners = LongArray(unitCols * unitRows)
+    private val _rects = LinkedHashMap<Long, GridRect>()
 
-    fun clear() = owners.fill(0)
+    /** The rect each marked owner was marked with (last mark wins), for reorder solving. */
+    val rects: Map<Long, GridRect> get() = _rects
+
+    fun clear() { owners.fill(0); _rects.clear() }
 
     /** Marks [r] as taken by [owner]; parts outside the grid are ignored. */
-    fun mark(r: GridRect, owner: Long) = fill(r, owner)
+    fun mark(r: GridRect, owner: Long) {
+        fill(r, owner)
+        if (owner != 0L) _rects[owner] = r
+    }
 
-    fun unmark(r: GridRect) = fill(r, 0)
+    fun unmark(r: GridRect) {
+        fill(r, 0)
+        _rects.entries.removeAll { it.value == r }
+    }
 
     private fun fill(r: GridRect, value: Long) {
         for (y in r.uy until r.uy + r.uh) for (x in r.ux until r.ux + r.uw) {

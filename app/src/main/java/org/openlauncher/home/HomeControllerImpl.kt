@@ -74,6 +74,33 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
 
     val isLocked: Boolean get() = prefs[Prefs.HOME_LOCK_LAYOUT]
 
+    private val wallpaperZoom = WallpaperZoom(home)
+
+    /**
+     * Wallpaper zoom for surfaces that track a gesture (e.g. the drawer while it is dragged
+     * open): 0 = none, 1 = fully zoomed out. Combined with home's own sources (edit mode, app
+     * launch, drawer open); does nothing when Wallpaper zoom effects is off.
+     */
+    fun setWallpaperZoom(progress: Float) = wallpaperZoom.set(ZOOM_EXTERNAL, progress, animate = false)
+
+    private fun onHomeResumed() {
+        // Back from an app: zoom the wallpaper back in.
+        wallpaperZoom.set(ZOOM_LAUNCH, 0f)
+    }
+
+    private fun onHomeStopped() {
+        // Dock → Remember position off: the dock is back on its first page next time.
+        if (!prefs[Prefs.DOCK_REMEMBER_POSITION] && home.dock.childCount > 0) home.dock.snapToPage(0, false)
+        // Dock → Automatically close: an overlay dock hides once an app took over.
+        if (config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) home.dockHidden = true
+    }
+
+    /** Zooms the wallpaper as an app opens (Home → Wallpaper zoom effects). */
+    private fun onLaunching() {
+        wallpaperZoom.set(ZOOM_LAUNCH, 1f)
+        if (config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) home.dockHidden = true
+    }
+
     fun start() {
         container.addView(home, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         home.callbacks = this
@@ -89,11 +116,26 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         home.editBar.settings.setOnClickListener {
             runCatching { launcher.startActivity(SettingsActivity.intent(launcher)) }
         }
-        launcher.lifecycle.addObserver(LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_DESTROY) scope.cancel() })
+        launcher.lifecycle.addObserver(LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_RESUME -> onHomeResumed()
+                Lifecycle.Event.ON_STOP -> onHomeStopped()
+                Lifecycle.Event.ON_DESTROY -> scope.cancel()
+                else -> {}
+            }
+        })
         home.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = updateWallpaper(home.workspace.scrollPos)
+            override fun onViewAttachedToWindow(v: View) {
+                updateWallpaper(home.workspace.scrollPos)
+                wallpaperZoom.refresh()
+            }
             override fun onViewDetachedFromWindow(v: View) {}
         })
+        // The drawer has no hook into home; follow its open state for the wallpaper zoom.
+        home.viewTreeObserver.addOnPreDrawListener {
+            wallpaperZoom.set(ZOOM_DRAWER, if (launcher.drawer.isOpen) 1f else 0f)
+            true
+        }
 
         applyConfig()
         home.workspace.snapToPage(defaultPage, false)
@@ -132,12 +174,20 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             editing = false
             home.setEditMode(false)
             home.workspace.setEditMode(false, false, 1f, 0f)
+            wallpaperZoom.set(ZOOM_EDIT, 0f, animate = false)
         }
         // A smaller grid would leave items outside it, drawn over the dock or not at all.
         if (!layout.isEmpty) {
             val moved = Placement.fitToGrid(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT], c.columns, c.rows, c.subgrid)
             if (moved.isNotEmpty()) layout.updateAll(moved)
+            // Fewer dock icons or pages: overflowing dock items move on instead of vanishing.
+            val dockMoved = Placement.fitDock(
+                layout.items.value, c.dockIcons, c.dockPages, prefs[Prefs.HOME_PAGE_COUNT], c.columns, c.rows, c.subgrid,
+            )
+            if (dockMoved.isNotEmpty()) layout.updateAll(dockMoved)
         }
+        wallpaperZoom.enabled = prefs[Prefs.HOME_WALLPAPER_ZOOM]
+        wallpaperZoom.animationsEnabled = !c.disableAnimations
         binder.setConfig(c)
         binder.clear()
         home.config = c
@@ -149,13 +199,14 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         ws.animationsEnabled = !c.disableAnimations
         ensurePages(Placement.pagesNeeded(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT]))
         val dock = home.dock
+        val dockPage = if (prefs[Prefs.DOCK_REMEMBER_POSITION]) dock.currentPage else 0
         dock.removeAllViews()
         dock.infinite = c.dockInfinite
         dock.animationsEnabled = !c.disableAnimations
         for (i in 0 until c.dockPages) {
             dock.addView(CellLayout(launcher, c.dockIcons, 1).apply { labelsShown = c.dockLabels })
         }
-        dock.snapToPage(0, false)
+        dock.snapToPage(dockPage.coerceIn(0, c.dockPages - 1), false)
         applyWindowFlags()
         bind(layout.items.value, app.apps.apps.value)
     }
@@ -188,6 +239,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             ensurePages(Placement.pagesNeeded(layout.items.value, prefs[Prefs.HOME_PAGE_COUNT]))
             applyWindowFlags()
         }
+        if (wallpaperZoom.enabled != prefs[Prefs.HOME_WALLPAPER_ZOOM]) wallpaperZoom.enabled = prefs[Prefs.HOME_WALLPAPER_ZOOM]
         restyleSearchBars()
         updateEditBar()
         if (prefs[Prefs.HOME_NEEDS_DEFAULT_LAYOUT]) {
@@ -334,6 +386,8 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
     private fun showUndo(text: Int, onUndo: () -> Unit, onCommit: () -> Unit) {
         if (!prefs[Prefs.LF_UNDO_BAR]) { onCommit(); return }
         Snackbar.make(home, text, Snackbar.LENGTH_LONG)
+            // Above the dock, search bar and indicator (or the widget sheet in edit mode), never over them.
+            .setAnchorView(home.undoAnchor)
             .setAction(R.string.home_undo) { onUndo() }
             .addCallback(object : Snackbar.Callback() {
                 override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
@@ -404,9 +458,9 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
     override fun onItemClick(item: LayoutItem, view: View) {
         if (dragManager.isDragging || editing) return
         when (item.type) {
-            ItemType.APP -> item.appKey?.let { AppActions.launch(launcher, it, view) }
+            ItemType.APP -> item.appKey?.let { if (AppActions.launch(launcher, it, view)) onLaunching() }
             ItemType.DEEP_SHORTCUT -> startShortcut(item, view)
-            ItemType.INTENT_SHORTCUT -> startIntentShortcut(item, view)
+            ItemType.INTENT_SHORTCUT -> if (startIntentShortcut(item, view)) onLaunching()
             ItemType.FOLDER -> {
                 val first = layout.folderContents(item.id).firstOrNull()
                 if (item.swipeToOpen && first != null) onItemClick(first, view)
@@ -415,7 +469,6 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             }
             ItemType.WIDGET, ItemType.SEARCH_WIDGET -> return
         }
-        if (item.container == Container.DOCK && config.dockOverlay && prefs[Prefs.DOCK_AUTO_CLOSE]) home.dockHidden = true
     }
 
     private fun startShortcut(item: LayoutItem, view: View) {
@@ -427,12 +480,10 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
                 .startShortcut(key.component.packageName, id, AppActions.boundsOf(view), null, user)
             app.usage.recordLaunch(org.openlauncher.drawer.DrawerLogic.shortcutUsageKey(key.component.packageName, id))
         }.isSuccess
-        if (!ok) Toast.makeText(launcher, "Can't open shortcut", Toast.LENGTH_SHORT).show()
+        if (ok) onLaunching() else Toast.makeText(launcher, "Can't open shortcut", Toast.LENGTH_SHORT).show()
     }
 
-    private fun startIntentShortcut(item: LayoutItem, view: View) {
-        launcher.widgets.openIntentShortcut(item, view)
-    }
+    private fun startIntentShortcut(item: LayoutItem, view: View): Boolean = launcher.widgets.openIntentShortcut(item, view)
 
     override fun onItemLongClick(item: LayoutItem, view: View, surface: Surface) {
         if (dragManager.isDragging || editing) return
@@ -476,6 +527,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         val pivotY = ((targetTop - wsTop) / (1f - scale)).coerceAtLeast(0f)
         home.setEditMode(true)
         home.workspace.setEditMode(true, !config.disableAnimations, scale, pivotY)
+        wallpaperZoom.set(ZOOM_EDIT, 1f)
         updateEditBar()
         launcher.widgets.showSheet()
     }
@@ -486,6 +538,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         cardMenu?.dismiss()
         home.setEditMode(false)
         home.workspace.setEditMode(false, !config.disableAnimations, 1f, home.workspace.scalePivotY)
+        wallpaperZoom.set(ZOOM_EDIT, 0f)
         if (launcher.widgets.isSheetShowing) launcher.widgets.hideSheet()
     }
 
@@ -554,7 +607,7 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
         val c = config
         val occ = Placement.desktopOccupancy(layout.items.value, item.screen, c.columns, c.rows, c.subgrid)
         val frame = ResizeFrame(
-            launcher, cell, occ, item.id, Placement.rectOf(item), prefs[Prefs.HOME_WIDGET_OVERLAP],
+            launcher, cell, occ, item.id, Placement.rectOf(item), prefs[Prefs.HOME_WIDGET_OVERLAP], c.subgrid,
             onChange = { r ->
                 layout.get(itemId)?.let {
                     layout.update(it.copy(cellX = r.cellX, cellY = r.cellY, subX = r.subX, subY = r.subY, spanX = r.spanX, spanY = r.spanY))
@@ -616,5 +669,12 @@ class HomeControllerImpl(private val launcher: Launcher, private val container: 
             }
             is AppRepository.Change.Updated -> app.icons.invalidate(change.packageName)
         }
+    }
+
+    private companion object {
+        const val ZOOM_DRAWER = "drawer"
+        const val ZOOM_EDIT = "edit"
+        const val ZOOM_LAUNCH = "launch"
+        const val ZOOM_EXTERNAL = "external"
     }
 }
