@@ -179,9 +179,30 @@ class WidgetSheet(private val launcher: Launcher, private val scope: CoroutineSc
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            root.setPadding(0, bars.top, 0, 0)
+            topInset = bars.top
+            fitSheetHeight()
             list.setPadding(0, 0, 0, maxOf(bars.bottom, ime.bottom) + 8.dp())
             insets
+        }
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitSheetHeight() }
+    }
+
+    private var topInset = 0
+
+    /**
+     * Keeps the expanded sheet below the status bar by sizing it to the parent minus the inset
+     * (fit-to-contents then expands to that offset). Padding the CoordinatorLayout instead would
+     * shift the collapsed sheet down by the inset on every later layout pass (BottomSheetBehavior
+     * offsets from the padded child top), which made it drop after edit-mode page changes.
+     */
+    private fun fitSheetHeight() {
+        val h = root.height
+        if (h <= 0) return
+        val want = h - topInset
+        val lp = sheet.layoutParams
+        if (lp.height != want) {
+            lp.height = want
+            sheet.layoutParams = lp
         }
     }
 

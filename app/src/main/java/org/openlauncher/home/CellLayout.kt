@@ -102,6 +102,24 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
         return min(cellWidth - 4 * dp, cellHeight - label - 4 * dp).toInt().coerceAtLeast((16 * dp).toInt())
     }
 
+    /**
+     * Extra upper bound on icon size (px). The dock sets it to the desktop's fitted icon size when
+     * it matches the desktop size, so landscape's short desktop cells don't leave the dock larger.
+     */
+    var iconCapPx: Int = Int.MAX_VALUE
+        set(value) {
+            if (field == value) return
+            field = value
+            if (width > 0) post { for (i in 0 until childCount) fitIcon(getChildAt(i)) }
+        }
+
+    /** The size [fitIcon] gives an icon of [wantedPx] here, with the label when [label]. */
+    fun fittedIconPx(wantedPx: Int, label: Boolean): Int {
+        if (width == 0) return wantedPx
+        val keepLabel = label && !(maxIconPx(true) < wantedPx * 0.75f && maxIconPx(false) > maxIconPx(true))
+        return min(wantedPx, min(maxIconPx(keepLabel), iconCapPx))
+    }
+
     /** Icons whose label this page hid because the cells are too short (landscape). */
     private val labelHidden = HashSet<View>()
 
@@ -120,7 +138,7 @@ class CellLayout(context: Context, columns: Int, rows: Int) : ViewGroup(context)
             if (hide && iv.showLabel) { iv.showLabel = false; labelHidden += v }
             else if (!hide && v in labelHidden) { iv.showLabel = true; labelHidden -= v }
         }
-        val maxPx = maxIconPx(iv.showLabel)
+        val maxPx = min(maxIconPx(iv.showLabel), iconCapPx)
         val pct = if (wanted > maxPx) maxPx * 100 / iv.baseIconSizePx else lp.iconPercent
         if (iv.iconScalePercent != pct) iv.iconScalePercent = pct
     }

@@ -233,6 +233,7 @@ class HomeView(context: Context) : ViewGroup(context) {
         val pv = workspacePadding(c.paddingV, horizontal = false, right - left, bottom - top, c)
         workspace.pages.forEach { it.setPadding(ph, pv, ph, pv) }
         place(workspace, left, top, right, bottom, measureOnly)
+        if (!measureOnly) capDockIcons(c)
 
         place(shadowTop, 0, 0, w, insetTop + (56 * dp).toInt(), measureOnly)
         place(shadowBottom, 0, h - insetBottom - (120 * dp).toInt(), w, h, measureOnly)
@@ -271,6 +272,16 @@ class HomeView(context: Context) : ViewGroup(context) {
         ws.animate().cancel()
         if (animate) ws.animate().scaleX(target).scaleY(target).setDuration(200).start()
         else { ws.scaleX = target; ws.scaleY = target }
+    }
+
+    /** Dock icons that match the desktop size never come out larger than the fitted desktop icons. */
+    private fun capDockIcons(c: HomeConfig) {
+        val page = workspace.pages.firstOrNull()
+        val base = (48 * dp).toInt()
+        val cap = if (c.dockIconSize < 0 && page != null && page.width > 0) {
+            page.fittedIconPx(base * c.iconSize / 100, c.labels)
+        } else Int.MAX_VALUE
+        dock.pages().forEach { it.iconCapPx = cap }
     }
 
     /**
