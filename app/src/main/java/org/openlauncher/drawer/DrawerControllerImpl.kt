@@ -1,5 +1,6 @@
 package org.openlauncher.drawer
 
+import org.openlauncher.search.SearchBarStyler
 import org.openlauncher.feed.FeedColors
 import org.openlauncher.feed.cards.CardRepository
 import org.openlauncher.feed.cards.CardSurface
@@ -186,7 +187,7 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
         tabPlacement = BarPlacement.NONE
 
         panel.background = ColorDrawable(colors.background)
-        searchField.applyColors(colors)
+        styleSearchField()
         searchField.setPrivateKeyboard(config.privateKeyboard)
 
         if (config.style == DrawerStyle.HORIZONTAL) buildPaged() else buildList()
@@ -630,7 +631,11 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     override fun reloadSettings() {
         val next = DrawerConfig.read(prefs)
-        if (next == config) return
+        if (next == config) {
+            // Bar settings aren't part of DrawerConfig; restyle just the field when they change.
+            if (SearchBarStyler.styleFor(prefs, SearchBarStyler.Bar.DRAWER) != lastBarStyle) styleSearchField()
+            return
+        }
         config = next
         colors = DrawerColors.resolve(launcher, config.transparency)
         buildPanel()
@@ -692,10 +697,23 @@ class DrawerControllerImpl(private val launcher: Launcher, private val container
 
     override fun onSearchEverywhere() = openSearchWindow(searchField.query)
 
+    /** Drawer search bar → Search interface: the OpenLauncher window, or the Google app. */
     private fun openSearchWindow(q: String) {
-        launcher.search.open(q.trim())
+        SearchBarStyler.handOff(launcher, searchField, SearchBarStyler.Bar.DRAWER, q.trim())
         closeInternal(animate = false, slideFromCurrent = false)
     }
+
+    /** Style → Drawer search bar and Settings → Search bars → Drawer (radius, colours, logo, right-hand icon). */
+    private fun styleSearchField() {
+        val st = SearchBarStyler.styleFor(prefs, SearchBarStyler.Bar.DRAWER)
+        lastBarStyle = st
+        searchField.applyColors(colors, st)
+        SearchBarStyler.applyRightIcon(searchField.rightIcon, searchField, launcher, st.rightIcon, searchField.edit.currentTextColor) {
+            searchField.rightIconIsGlyph = it
+        }
+    }
+
+    private var lastBarStyle: SearchBarStyler.BarStyle? = null
 
     /**
      * After a launch the drawer closes (Automatically close) or resets to the top (unless

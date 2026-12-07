@@ -99,10 +99,7 @@ class FeedControllerImpl(private val launcher: Launcher, private val container: 
             night = night,
             colors = FeedColors.resolve(themed, prefs),
             columns = prefs[Prefs.HOME_COLUMNS].coerceIn(3, 8),
-            searchKey = listOf(
-                prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RADIUS], prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RIGHT_ICON],
-                prefs[Prefs.SEARCHBAR_RADIUS], prefs[Prefs.SEARCHBAR_RIGHT_ICON],
-            ),
+            searchKey = listOf(org.openlauncher.search.SearchBarStyler.styleFor(prefs, org.openlauncher.search.SearchBarStyler.Bar.FEED)),
         )
         val old = config
         config = next

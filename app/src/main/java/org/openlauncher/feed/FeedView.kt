@@ -30,8 +30,6 @@ import org.openlauncher.feed.cards.CardsHost
 import org.openlauncher.feed.settings.FeedSettingsActivity
 import org.openlauncher.model.AppInfo
 import org.openlauncher.search.SearchBarStyler
-import org.openlauncher.settings.SettingsExtraPrefs
-import org.openlauncher.data.SearchBarRightIcon
 import org.openlauncher.data.get
 import org.openlauncher.ui.IconView
 import org.openlauncher.ui.SearchBarView
@@ -70,8 +68,10 @@ class FeedView(context: Context, private val launcher: Launcher, val colors: Fee
         val side = px(16)
         content.setPadding(side, side, side, side)
 
-        SearchBarStyler.apply(searchBar, launcher)
+        // Feed colours first (they follow the feed's light/dark theme), then the Feed bar's own
+        // radius, logo, right-hand icon and search interface.
         styleSearchBar()
+        SearchBarStyler.apply(searchBar, launcher, SearchBarStyler.Bar.FEED, colors = false)
         content.addView(searchBar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = px(16) })
 
         appsGrid.orientation = LinearLayout.VERTICAL
@@ -104,12 +104,9 @@ class FeedView(context: Context, private val launcher: Launcher, val colors: Fee
     private fun px(v: Int) = (v * dp).roundToInt()
 
     private fun styleSearchBar() {
-        val prefs = launcher.app.prefs
-        searchBar.cornerRadiusDp = prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RADIUS]
         searchBar.surfaceColor = colors.searchBarSurface
         searchBar.hint.setTextColor(colors.searchBarText)
         searchBar.iconColor = colors.searchBarIcon
-        if (prefs[SettingsExtraPrefs.SEARCHBAR_FEED_RIGHT_ICON] == SearchBarRightIcon.NONE) searchBar.rightIcon.visibility = GONE
     }
 
     private fun header(res: Int) = TextView(context).apply {

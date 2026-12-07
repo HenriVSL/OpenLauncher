@@ -33,7 +33,13 @@ class DrawerSearchField(context: Context) : LinearLayout(context) {
     val icon = ImageView(context)
     val edit = EditText(context)
     val clear = ImageView(context)
+    /** Drawer search bar → Right-hand icon (set up by SearchBarStyler.applyRightIcon). */
+    val rightIcon = ImageView(context)
     val everywhere = ImageView(context)
+    /** False while [rightIcon] shows a full-colour app icon or the date. */
+    var rightIconIsGlyph = true
+        set(value) { field = value; rightIcon.imageTintList = if (value) ColorStateList.valueOf(glyphColor) else null }
+    private var glyphColor = 0xFF5F6368.toInt()
 
     var onQueryChanged: ((String) -> Unit)? = null
     var onSubmit: ((String) -> Unit)? = null
@@ -81,6 +87,10 @@ class DrawerSearchField(context: Context) : LinearLayout(context) {
         }
         addView(clear, LayoutParams(dp(40), dp(40)))
 
+        rightIcon.scaleType = ImageView.ScaleType.FIT_CENTER
+        rightIcon.visibility = GONE
+        addView(rightIcon, LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8); marginEnd = dp(8) })
+
         everywhere.apply {
             setImageResource(R.drawable.drawer_ic_search_everywhere)
             contentDescription = context.getString(R.string.drawer_search_everywhere)
@@ -95,14 +105,29 @@ class DrawerSearchField(context: Context) : LinearLayout(context) {
         else edit.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING.inv()
     }
 
-    fun applyColors(c: DrawerColors) {
-        background = GradientDrawable().apply { setColor(c.field); cornerRadius = dp(24).toFloat() }
-        edit.setTextColor(c.text)
-        edit.setHintTextColor(c.textSecondary)
-        val tint = ColorStateList.valueOf(c.textSecondary)
-        icon.imageTintList = tint
+    /**
+     * Drawer colours, overridden by Style → Drawer search bar where the user picked colours, plus
+     * the bar's radius and logo. [style] null = drawer palette only.
+     */
+    fun applyColors(c: DrawerColors, style: org.openlauncher.search.SearchBarStyler.BarStyle? = null) {
+        val field = style?.let { it.withAlpha(it.surfaceColor ?: c.field) } ?: c.field
+        val radius = (style?.radiusDp ?: 24) * dp
+        background = GradientDrawable().apply { setColor(field); cornerRadius = radius }
+        val text = style?.textColor ?: c.text
+        val secondary = style?.textColor?.let { ColorUtils.setAlphaComponent(it, 0xB3) } ?: c.textSecondary
+        val accent = style?.accentColor ?: c.accent
+        edit.setTextColor(text)
+        edit.setHintTextColor(secondary)
+        val tint = ColorStateList.valueOf(secondary)
+        glyphColor = secondary
+        rightIconIsGlyph = rightIconIsGlyph
+        when (style?.logo) {
+            org.openlauncher.settings.SearchBarLogo.NONE -> icon.visibility = GONE
+            org.openlauncher.settings.SearchBarLogo.COLOR -> { icon.visibility = VISIBLE; icon.imageTintList = ColorStateList.valueOf(accent) }
+            else -> { icon.visibility = VISIBLE; icon.imageTintList = tint }
+        }
         clear.imageTintList = tint
-        everywhere.imageTintList = ColorStateList.valueOf(c.accent)
+        everywhere.imageTintList = ColorStateList.valueOf(accent)
         val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(c.text, 0x22))
         clear.background = RippleDrawable(ripple, null, null)
         everywhere.background = RippleDrawable(ripple, null, null)
