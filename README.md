@@ -1,6 +1,30 @@
 # OpenLauncher
 
-An open-source Android home-screen launcher with the feature set of a full-featured launcher and none of the AI, ads, tracking or subscriptions. Everything is local, deterministic and exportable.
+OpenLauncher is a free, open-source home-screen launcher for Android. It replaces your phone's home screen, app drawer and search with a fully customisable set of your own: grid, dock, folders, widgets, gestures, icon packs and themes, all configurable and all exportable.
+
+It has the feature set people expect from a full-featured launcher, and none of the AI, ads, tracking or subscriptions. Nothing is predicted or generated: "frequent apps" is a local launch counter, categories come from each app's own metadata, and search ranking follows fixed rules. Everything stays on the device.
+
+## Install
+
+1. On your phone, open the [latest release](../../releases/latest) and download `OpenLauncher-<version>.apk`.
+2. Open the downloaded file. Android asks you to allow installs from your browser or file manager the first time; allow it and go back.
+3. Tap **Install**.
+4. Open OpenLauncher. The first launch runs a short **Quick start**: make it your home app, start from your current home screen or import a backup (Nova `.novabackup`, Lawnchair `.lawnchairbackup`, Launcher3/Pixel-style databases), and turn on notification badges. Every step can be skipped and changed later.
+5. If you skipped the home-app step, press Home and pick **OpenLauncher** → **Always**, or go to Android **Settings → Apps → Default apps → Home app**.
+
+Launcher settings: long-press an empty spot on the home screen → **Settings**.
+
+Updates: download the newer APK from Releases and install it over the old one. Your layout and settings are kept.
+
+To uninstall, pick another home app first, then uninstall OpenLauncher like any app. Export a backup first (launcher settings → Backup & restore) if you might come back.
+
+Releases are signed with the OpenLauncher release key. Certificate SHA-256:
+
+```
+b7:c9:99:5a:00:7b:23:54:40:f2:fb:e2:b0:72:34:9d:c4:a7:35:6c:64:d0:17:3c:37:bf:72:09:3b:35:f2:90
+```
+
+## Features
 
 - **Home screen:** paged desktop grid with half-cell placement, dock with multiple pages, page indicator, 14 page transitions, infinite scroll, wallpaper scrolling, edit mode (add, remove, reorder pages), drag and drop with push-aside reordering, folders, widgets with resizing, lock layout.
 - **App drawer:** vertical, list or paged styles, live filtering, frequently used apps and shortcuts (local launch counter, no prediction model), fast scrollbar, hidden apps, work-profile tab, custom tabs, drawer folders and category folders from each app's declared category.
@@ -34,6 +58,21 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Then press Home and pick OpenLauncher, or use Launcher settings → Select default launcher.
+
+A debug build is signed with your local debug key, so it can't be installed over a release APK (or the other way round) without uninstalling first.
+
+### Signed release builds
+
+Create `keystore.properties` in the project root (it is gitignored):
+
+```properties
+storeFile=/absolute/path/to/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+`./gradlew assembleRelease` then writes a signed `app/build/outputs/apk/release/app-release.apk`. Without the file the release APK is unsigned.
 
 Kotlin, Android Views, AGP 9 (built-in Kotlin), minSdk 26, targetSdk 36. Dependencies: AndroidX core/appcompat/recyclerview, Material Components, kotlinx-coroutines.
 
